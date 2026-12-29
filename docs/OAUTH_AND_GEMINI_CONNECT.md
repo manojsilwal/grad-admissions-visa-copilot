@@ -25,8 +25,8 @@ This server exposes a globally reachable, multi-user **Streamable HTTP MCP** end
        - **Scopes:** `mcp:read mcp:write`
 3. When prompted, click **Create Account** (with your email & a 10+ character password) or **Sign In**, review the requested scopes, and click **Authorize & Connect**.
 4. Gemini discovers the **4 grouped interactive MCP tools** (all backed by the inline MCP App UI `ui://grad-visa/command-center.html`, MIME `text/html;profile=mcp-app`):
-   - `open_copilot_dashboard` *(read-only, opens the 8-tab Command Center UI)*
-   - `manage_applications` *(batched: Fall 2027 quickstart defaults, universities, documents, tasks)*
+   - `open_copilot_dashboard` *(read-only, returns onboarding questions on first launch & opens the 8-tab Command Center UI)*
+   - `manage_applications` *(batched: initial setup student profile & RA/TA/GA vs direct university-rep route advisor, tailored quickstart defaults, universities, documents, tasks)*
    - `manage_communications` *(batched: draft create/edit/approve with `sent: false`, incoming replies)*
    - `practice_visa_interview` *(batched: draw timed 30–45s F-1 visa question & save readiness-scored answers)*
 

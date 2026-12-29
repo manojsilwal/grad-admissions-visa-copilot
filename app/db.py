@@ -27,6 +27,7 @@ from app.models import (
     DraftCreate,
     DraftEdit,
     ReplyLog,
+    StudentProfileUpsert,
     TaskUpsert,
     UniversityUpsert,
     VisaAnswerSave,
@@ -147,6 +148,27 @@ CREATE TABLE IF NOT EXISTS visa_qa_sessions (
 );
 CREATE INDEX IF NOT EXISTS idx_visa_qa_sessions_user ON visa_qa_sessions(user_id);
 
+CREATE TABLE IF NOT EXISTS student_profile (
+    id TEXT PRIMARY KEY,
+    user_id TEXT UNIQUE NOT NULL,
+    bachelor_degree TEXT NOT NULL DEFAULT '',
+    bachelor_major TEXT NOT NULL DEFAULT '',
+    gpa_or_percentage TEXT NOT NULL DEFAULT '',
+    research_or_work_experience TEXT NOT NULL DEFAULT '',
+    target_us_master_program TEXT NOT NULL DEFAULT '',
+    target_term TEXT NOT NULL DEFAULT 'Fall 2027',
+    course_type TEXT NOT NULL DEFAULT 'either_unsure',
+    application_route TEXT NOT NULL DEFAULT 'auto_recommend',
+    recommended_route TEXT NOT NULL DEFAULT '',
+    eligible_roles_json TEXT NOT NULL DEFAULT '[]',
+    route_guidance TEXT NOT NULL DEFAULT '',
+    onboarding_completed INTEGER NOT NULL DEFAULT 0,
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_student_profile_user ON student_profile(user_id);
+
 CREATE TABLE IF NOT EXISTS oauth_users (
     id TEXT PRIMARY KEY,
     email TEXT UNIQUE NOT NULL,
@@ -261,7 +283,7 @@ class _AzurePostgresTokenProvider:
             return token
 
 
-TABLE_NAMES = (
+OPERATIONAL_TABLES = (
     "universities",
     "email_drafts",
     "documents",
@@ -270,6 +292,75 @@ TABLE_NAMES = (
     "activity_history",
     "visa_qa_sessions",
 )
+
+TABLE_NAMES = OPERATIONAL_TABLES + ("student_profile",)
+
+
+def compute_route_guidance(payload: StudentProfileUpsert) -> tuple[str, list[str], str]:
+    """Recommend direct university-rep vs professor RA/TA/GA route based on eligibility & course type."""
+    prog_lower = payload.target_us_master_program.lower()
+    exp_lower = payload.research_or_work_experience.lower()
+    has_research = any(
+        kw in exp_lower for kw in ("research", "paper", "thesis", "lab", "publication", "ieee", "acm", "ml ", "ai ")
+    )
+    looks_professional = any(
+        kw in prog_lower for kw in ("mba", "meng", "m.eng", "mpa", "mpp", "mph", "professional", "applied", "coursework")
+    )
+
+    if payload.course_type == "thesis_research":
+        recommended = "professor_ra_ta_ga" if has_research or not exp_lower else "hybrid_both"
+        roles = [
+            "Research Assistant (RA)",
+            "Teaching Assistant (TA)",
+            "Graduate Assistant (GA)",
+        ]
+        guidance = (
+            f"Because you are targeting a thesis/research {payload.target_us_master_program} track "
+            f"after completing {payload.bachelor_degree}, combine your portal application with targeted "
+            "professor outreach 2–3 months before priority funding deadlines (Dec 1) for eligible RA/TA/GA roles."
+        )
+    elif payload.course_type == "coursework_professional" or (
+        payload.course_type == "either_unsure" and looks_professional
+    ):
+        recommended = "direct_university_rep"
+        roles = [
+            "Graduate Assistant (GA - campus/department)",
+            "Teaching Assistant / Grader (TA, post-enrollment)",
+            "Merit Scholarship",
+        ]
+        guidance = (
+            f"For a coursework/professional {payload.target_us_master_program} track "
+            f"(from {payload.bachelor_degree}), apply directly through the university admissions "
+            "representative / official portal rather than cold-emailing research labs. Check merit "
+            "scholarships and department GA/grader roles once admitted."
+        )
+    else:
+        recommended = "hybrid_both"
+        roles = [
+            "Research Assistant (RA - thesis tracks)",
+            "Teaching Assistant (TA)",
+            "Graduate Assistant (GA)",
+            "Merit Scholarship",
+        ]
+        guidance = (
+            f"Since your course type is open for {payload.target_us_master_program} "
+            f"(from {payload.bachelor_degree}), use a hybrid strategy: apply directly with university "
+            "representatives for coursework-only schools, and send tailored emails to professors at "
+            "thesis/research schools for eligible RA/TA/GA assistantships."
+        )
+
+    if payload.application_route != "auto_recommend" and payload.application_route != recommended:
+        route_labels = {
+            "direct_university_rep": "Direct via University Representative",
+            "professor_ra_ta_ga": "Through Professors (RA/TA/GA)",
+            "hybrid_both": "Hybrid (Both)",
+        }
+        guidance += (
+            f" You selected '{route_labels.get(payload.application_route, payload.application_route)}'; "
+            f"keep an eye on '{route_labels.get(recommended, recommended)}' opportunities as well."
+        )
+
+    return recommended, roles, guidance
 
 
 class GradVisaStore:
@@ -512,9 +603,14 @@ class GradVisaStore:
             )
             recent_activity = [self._row_to_dict(r) for r in cur.fetchall()]
 
+        profile = self.get_student_profile(user_id)
+        onboarding_required = not bool(profile and profile.get("onboarding_completed"))
+
         return {
             "user_id": user_id,
             "generated_at": utc_now_iso(),
+            "onboarding_required": onboarding_required,
+            "student_profile": profile,
             "totals": {
                 "universities": sum(by_phase.values()),
                 "drafts": sum(drafts_by_status.values()),
@@ -1528,6 +1624,116 @@ class GradVisaStore:
             "deleted_counts": deleted,
         }
 
+    # --- Student Profile & Onboarding Eligibility ---
+
+    def _hydrate_profile(self, row: Any) -> dict[str, Any]:
+        rec = self._row_to_dict(row)
+        try:
+            rec["eligible_roles"] = json.loads(rec.pop("eligible_roles_json", "[]"))
+        except Exception:
+            rec["eligible_roles"] = []
+        rec["onboarding_completed"] = bool(rec.get("onboarding_completed"))
+        return rec
+
+    def get_student_profile(self, user_id: str) -> dict[str, Any] | None:
+        p = self._ph()
+        with self._connect() as conn:
+            cur = conn.cursor()
+            cur.execute(f"SELECT * FROM student_profile WHERE user_id = {p}", (user_id,))
+            row = cur.fetchone()
+            return self._hydrate_profile(row) if row else None
+
+    def upsert_student_profile(self, user_id: str, payload: StudentProfileUpsert) -> dict[str, Any]:
+        p = self._ph()
+        now = utc_now_iso()
+        profile_id = f"prf_{user_id}"
+        recommended_route, eligible_roles, route_guidance = compute_route_guidance(payload)
+        effective_route = (
+            recommended_route if payload.application_route == "auto_recommend" else payload.application_route
+        )
+        roles_json = json.dumps(eligible_roles, ensure_ascii=False)
+
+        with self._connect() as conn:
+            cur = conn.cursor()
+            cur.execute(f"SELECT id FROM student_profile WHERE user_id = {p}", (user_id,))
+            exists = cur.fetchone()
+            if exists:
+                cur.execute(
+                    f"""
+                    UPDATE student_profile
+                    SET bachelor_degree = {p}, bachelor_major = {p}, gpa_or_percentage = {p},
+                        research_or_work_experience = {p}, target_us_master_program = {p},
+                        target_term = {p}, course_type = {p}, application_route = {p},
+                        recommended_route = {p}, eligible_roles_json = {p}, route_guidance = {p},
+                        onboarding_completed = 1, notes = {p}, updated_at = {p}
+                    WHERE user_id = {p}
+                    """,
+                    (
+                        payload.bachelor_degree,
+                        payload.bachelor_major,
+                        payload.gpa_or_percentage,
+                        payload.research_or_work_experience,
+                        payload.target_us_master_program,
+                        payload.target_term,
+                        payload.course_type,
+                        effective_route,
+                        recommended_route,
+                        roles_json,
+                        route_guidance,
+                        payload.notes,
+                        now,
+                        user_id,
+                    ),
+                )
+                action = "updated"
+            else:
+                cur.execute(
+                    f"""
+                    INSERT INTO student_profile
+                        (id, user_id, bachelor_degree, bachelor_major, gpa_or_percentage,
+                         research_or_work_experience, target_us_master_program, target_term,
+                         course_type, application_route, recommended_route, eligible_roles_json,
+                         route_guidance, onboarding_completed, notes, created_at, updated_at)
+                    VALUES ({p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, 1, {p}, {p}, {p})
+                    """,
+                    (
+                        profile_id,
+                        user_id,
+                        payload.bachelor_degree,
+                        payload.bachelor_major,
+                        payload.gpa_or_percentage,
+                        payload.research_or_work_experience,
+                        payload.target_us_master_program,
+                        payload.target_term,
+                        payload.course_type,
+                        effective_route,
+                        recommended_route,
+                        roles_json,
+                        route_guidance,
+                        payload.notes,
+                        now,
+                        now,
+                    ),
+                )
+                action = "created"
+
+            self._log_activity(
+                cur,
+                user_id,
+                "student_profile",
+                profile_id,
+                action,
+                f"Saved setup profile: {payload.bachelor_degree} -> {payload.target_us_master_program} ({payload.target_term}, route={effective_route})",
+                {
+                    "course_type": payload.course_type,
+                    "application_route": effective_route,
+                    "recommended_route": recommended_route,
+                    "eligible_roles": eligible_roles,
+                },
+            )
+            cur.execute(f"SELECT * FROM student_profile WHERE user_id = {p}", (user_id,))
+            return self._hydrate_profile(cur.fetchone())
+
     # --- Workspace Hydration & Fall 2027 Quickstart Defaults ---
 
     def get_workspace_state(self, user_id: str) -> dict[str, Any]:
@@ -1537,12 +1743,14 @@ class GradVisaStore:
         return {
             "user_id": user_id,
             "generated_at": overview["generated_at"],
+            "onboarding_required": overview["onboarding_required"],
+            "student_profile": overview["student_profile"],
             "overview": overview,
             "tables": exported["tables"],
         }
 
     def seed_quickstart_defaults(self, user_id: str, force: bool = False) -> dict[str, Any]:
-        """Idempotently populate zero-PII Fall 2027 quickstart defaults for a user."""
+        """Idempotently populate zero-PII quickstart defaults tailored to student_profile if present."""
         p = self._ph()
         if not force:
             with self._connect() as conn:
@@ -1558,24 +1766,35 @@ class GradVisaStore:
                         "overview": self.get_dashboard_overview(user_id),
                     }
         else:
-            self.delete_user_data(user_id)
+            # Preserve saved student_profile while resetting operational tables.
+            with self._connect() as conn:
+                cur = conn.cursor()
+                for table in OPERATIONAL_TABLES:
+                    cur.execute(f"DELETE FROM {table} WHERE user_id = {p}", (user_id,))
+
+        profile = self.get_student_profile(user_id)
+        target_program = (profile or {}).get("target_us_master_program") or "MS Computer Science"
+        target_term = (profile or {}).get("target_term") or "Fall 2027"
+        bachelor_deg = (profile or {}).get("bachelor_degree") or "your completed bachelor's degree"
+        active_route = (profile or {}).get("application_route") or "hybrid_both"
+        is_direct = active_route == "direct_university_rep"
 
         now = utc_now_iso()
         uni_specs = [
             (
                 "Purdue University",
-                "MS Computer Science",
+                target_program,
                 "prep",
                 "priority_cutoff_alert",
                 "2026-12-01",
                 "2027-01-15",
-                "TA/RA funding priority closes Dec 1",
+                "Merit & GA/TA priority closes Dec 1" if is_direct else "TA/RA funding priority closes Dec 1",
                 "https://www.purdue.edu/gradschool/",
                 "Priority funding cutoff Dec 1, 2026. Final milestone Jan 15, 2027.",
             ),
             (
                 "University of Georgia (UGA)",
-                "MS Computer Science",
+                target_program,
                 "prep",
                 "priority_cutoff_alert",
                 "2026-12-01",
@@ -1586,73 +1805,73 @@ class GradVisaStore:
             ),
             (
                 "University of Illinois Urbana-Champaign (UIUC)",
-                "MS Computer Science",
+                target_program,
                 "prep",
                 "researching",
                 "2026-12-15",
                 "2027-01-15",
-                "Competitive RA/TA support",
+                "Merit aid & department GA/TA" if is_direct else "Competitive RA/TA support",
                 "https://grad.illinois.edu/",
-                "Highlight systems/AI research alignment in SOP.",
+                "Verify program track (thesis vs coursework) and prerequisite match.",
             ),
             (
                 "University of Wisconsin–Madison",
-                "MS Computer Science",
+                target_program,
                 "prep",
                 "researching",
                 "2026-12-15",
                 "2027-01-15",
                 "TA/PA funding review",
                 "https://grad.wisc.edu/",
-                "Check faculty labs accepting MS researchers.",
+                "Check department funding deadlines and faculty/rep contacts.",
             ),
             (
                 "North Carolina State University (NCSU)",
-                "MS Computer Science",
+                target_program,
                 "prep",
                 "researching",
                 "2026-12-15",
                 "2027-01-15",
-                "Department fellowships & TA",
+                "Department fellowships & GA/TA",
                 "https://grad.ncsu.edu/",
-                "Prepare concise project summary for faculty outreach.",
+                "Prepare concise academic/project summary for outreach.",
             ),
             (
                 "Arizona State University (ASU)",
-                "MS Computer Science",
+                target_program,
                 "prep",
                 "researching",
                 "2026-12-01",
                 "2027-01-15",
-                "Merit & RA opportunities",
+                "Merit & RA/TA opportunities",
                 "https://admission.asu.edu/graduate",
                 "Early review improves merit scholarship chances.",
             ),
             (
                 "University of Minnesota Twin Cities",
-                "MS Computer Science",
+                target_program,
                 "prep",
                 "researching",
                 "2026-12-15",
                 "2027-01-15",
                 "TA/RA support available",
                 "https://grad.umn.edu/",
-                "Shortlist 2 faculty advisors before sending cold email.",
+                "Confirm direct admissions contact or 2 aligned faculty advisors.",
             ),
             (
                 "University of Colorado Boulder",
-                "MS Computer Science",
+                target_program,
                 "prep",
                 "researching",
                 "2026-12-15",
                 "2027-01-15",
-                "Research-based MS funding",
+                "Scholarship & assistantship options",
                 "https://www.colorado.edu/graduateschool/",
                 "Confirm thesis vs coursework track deadlines.",
             ),
             (
                 "University of Texas at Dallas (UTD)",
-                "MS Computer Science",
+                target_program,
                 "prep",
                 "researching",
                 "2027-01-15",
@@ -1666,7 +1885,7 @@ class GradVisaStore:
         doc_specs = [
             # Admissions packet (6)
             ("Academic CV (2-page research format)", "admissions", "in_progress", "Include GPA, projects, publications, and skills."),
-            ("Statement of Purpose (Tailored per program)", "admissions", "in_progress", "Align research goals cleanly with F-1 visa story."),
+            ("Statement of Purpose (Tailored per program)", "admissions", "in_progress", "Align academic goals cleanly with F-1 visa story."),
             ("Combined Academic Transcripts PDF", "admissions", "ready", "Unofficial combined PDF for portal uploads."),
             ("Official English Test Scores (IELTS/TOEFL)", "admissions", "in_progress", "Schedule official ETS/IELTS score sends early."),
             ("3 Letters of Recommendation (LORs)", "admissions", "missing", "Send packet & Nov 25 reminder to recommenders."),
@@ -1692,62 +1911,114 @@ class GradVisaStore:
                     INSERT INTO universities
                         (id, user_id, name, program, term, phase, status, priority_deadline,
                          final_deadline, funding_signal, portal_url, notes, created_at, updated_at)
-                    VALUES ({p}, {p}, {p}, {p}, 'Fall 2027', {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p})
+                    VALUES ({p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p})
                     """,
-                    (uid, user_id, name, program, phase, status, prio_dl, final_dl, funding, portal, notes, now, now),
+                    (uid, user_id, name, program, target_term, phase, status, prio_dl, final_dl, funding, portal, notes, now, now),
                 )
             purdue_id = uni_ids[0]
 
-            draft_specs = [
-                (
+            if is_direct:
+                draft_1 = (
+                    purdue_id,
+                    "International Admissions Representative",
+                    "admissions",
+                    f"{target_term} {target_program} — Direct Application & Scholarship/GA Inquiry",
+                    (
+                        f"Hello Admissions Team,\n\n"
+                        f"I completed {bachelor_deg} and am preparing my direct application to Purdue University's "
+                        f"{target_term} {target_program} program.\n\n"
+                        "Could you confirm the eligibility criteria for merit scholarships, campus Graduate "
+                        "Assistant (GA) positions, or post-enrollment TA/grader roles for coursework students, "
+                        "along with the priority deadline for funding review?\n\n"
+                        "Thank you for your guidance.\n\n"
+                        "Best regards,\n[Your Name]"
+                    ),
+                    "Attach 2-page CV/resume if requesting a pre-evaluation.",
+                )
+                draft_3 = (
+                    purdue_id,
+                    "Department Graduate Coordinator",
+                    "admissions",
+                    f"Prerequisite & GA Eligibility Check — {target_program} ({target_term})",
+                    (
+                        f"Hello Graduate Coordinator,\n\n"
+                        f"With a background in {bachelor_deg}, I would like to verify whether my coursework meets "
+                        f"all prerequisites for the {target_term} {target_program} program and whether application "
+                        "fee waivers or GA roles are available.\n\n"
+                        "Thank you for your time.\n\n"
+                        "Sincerely,\n[Your Name]"
+                    ),
+                    "Optional: attach unofficial transcript summary.",
+                )
+                task_4 = (
+                    purdue_id,
+                    "Approve & send university representative inquiries",
+                    "outreach",
+                    "2026-11-20",
+                    "medium",
+                    "open",
+                    "Direct route: confirm merit scholarships, GA/grader options, and document checklist.",
+                )
+            else:
+                draft_1 = (
                     purdue_id,
                     "[Faculty Advisor Name]",
                     "professor",
-                    "Prospective Fall 2027 MS CS Applicant — Research Inquiry",
+                    f"Prospective {target_term} {target_program} Applicant — Research/RA Inquiry",
                     (
-                        "Dear Professor [Last Name],\n\n"
-                        "I am preparing my application for Purdue University's Fall 2027 MS in Computer Science "
-                        "program and closely read your recent work on [specific paper/lab topic].\n\n"
+                        f"Dear Professor [Last Name],\n\n"
+                        f"I completed {bachelor_deg} and am preparing my application for Purdue University's "
+                        f"{target_term} {target_program} program. I closely read your recent work on [specific paper/lab topic].\n\n"
                         "During my undergraduate studies, I worked on [1–2 sentence project summary + concrete result]. "
                         "I would be excited to contribute to similar problems in your group.\n\n"
-                        "Are you planning to advise incoming MS students or offer RA support for Fall 2027? "
+                        f"Are you planning to advise incoming graduate students or offer RA/TA support for {target_term}? "
                         "I have attached my 2-page CV for your convenience.\n\n"
                         "Best regards,\n[Your Name]"
                     ),
                     "Attach 2-page Academic CV PDF before manual send.",
-                ),
-                (
-                    purdue_id,
-                    "[Recommender Name]",
-                    "recommender",
-                    "LOR Request for Fall 2027 MS Applications (Priority Cutoff: Dec 1)",
-                    (
-                        "Dear Professor [Last Name],\n\n"
-                        "I am applying to MS in Computer Science programs for Fall 2027, with priority funding "
-                        "deadlines starting December 1, 2026 (Purdue & UGA) and main milestones on January 15, 2027.\n\n"
-                        "Would you be willing to write a strong letter of recommendation on my behalf? "
-                        "If yes, I can share my updated CV, SOP draft, transcript summary, and exact portal links right away.\n\n"
-                        "Thank you very much for your guidance and time.\n\n"
-                        "Best regards,\n[Your Name]"
-                    ),
-                    "Attach CV, SOP draft, and target deadline table.",
-                ),
-                (
+                )
+                draft_3 = (
                     purdue_id,
                     "Graduate Admissions Committee",
                     "admissions",
-                    "Fall 2027 MS CS Priority Funding Deadline & Assistantship Inquiry",
+                    f"{target_term} {target_program} Priority Funding Deadline & Assistantship Inquiry",
                     (
-                        "Hello Graduate Admissions Team,\n\n"
-                        "I am preparing my Fall 2027 MS in Computer Science application and wanted to confirm "
-                        "whether December 1, 2026 is the strict cutoff for priority TA/RA funding consideration, "
-                        "and whether recommendation letters and official English scores may arrive shortly after submission.\n\n"
+                        f"Hello Graduate Admissions Team,\n\n"
+                        f"I am preparing my {target_term} {target_program} application (following {bachelor_deg}) "
+                        "and wanted to confirm whether December 1, 2026 is the strict cutoff for priority TA/RA funding "
+                        "consideration, and whether recommendation letters and official English scores may arrive shortly after submission.\n\n"
                         "Thank you for your help.\n\n"
                         "Sincerely,\n[Your Name]"
                     ),
                     "No attachment required.",
+                )
+                task_4 = (
+                    purdue_id,
+                    "Approve & send tailored professor RA/TA outreach drafts",
+                    "outreach",
+                    "2026-11-20",
+                    "medium",
+                    "open",
+                    "Review each draft and send manually; set 7–10 day follow-up.",
+                )
+
+            draft_2 = (
+                purdue_id,
+                "[Recommender Name]",
+                "recommender",
+                f"LOR Request for {target_term} {target_program} Applications (Priority Cutoff: Dec 1)",
+                (
+                    f"Dear Professor [Last Name],\n\n"
+                    f"I am applying to {target_program} programs in the U.S. for {target_term}, with priority funding "
+                    "deadlines starting December 1, 2026 (Purdue & UGA) and main milestones on January 15, 2027.\n\n"
+                    "Would you be willing to write a strong letter of recommendation on my behalf? "
+                    "If yes, I can share my updated CV, SOP draft, transcript summary, and exact portal links right away.\n\n"
+                    "Thank you very much for your guidance and time.\n\n"
+                    "Best regards,\n[Your Name]"
                 ),
-            ]
+                "Attach CV, SOP draft, and target deadline table.",
+            )
+            draft_specs = [draft_1, draft_2, draft_3]
             for u_id, r_name, r_role, subj, body, attach in draft_specs:
                 did = new_id("drf")
                 cur.execute(
@@ -1775,7 +2046,7 @@ class GradVisaStore:
                 (purdue_id, "Verify Purdue & UGA Dec 1 priority funding cutoffs", "prep", "2026-11-10", "high", "open", "Check official program sites before locking submission order."),
                 (None, "Send recommender LOR packets with Nov 25 target", "outreach", "2026-11-05", "high", "open", "Include CV, SOP outline, and portal links."),
                 (None, "Finalize 2-page Academic CV & tailored SOP draft", "prep", "2026-11-15", "high", "in_progress", "Keep SOP and F-1 visa story aligned."),
-                (purdue_id, "Approve & send tailored professor outreach drafts", "outreach", "2026-11-20", "medium", "open", "Review each draft and send manually; set 7–10 day follow-up."),
+                task_4,
                 (None, "Practice 10 timed F-1 visa mock Q&As (30–45s each)", "visa", "2027-04-15", "low", "open", "Cover program fit, funding, and home-country ties."),
             ]
             for u_id, title, phase, due, prio, status, notes in task_specs:
@@ -1795,20 +2066,32 @@ class GradVisaStore:
                 INSERT INTO incoming_replies
                     (id, user_id, university_id, sender_name, sender_role, subject,
                      summary, sentiment, next_step, received_at, created_at)
-                VALUES ({p}, {p}, {p}, 'Sample Faculty Advisor (Template)', 'professor',
-                        'Re: Prospective Fall 2027 MS CS Applicant',
-                        'Sample triage entry: interested in applicant background; requested CV and link to recent project before Dec 1 review.',
-                        'positive', 'Replace with real replies as they arrive; draft concise follow-up for approval.', {p}, {p})
+                VALUES ({p}, {p}, {p}, {p}, {p}, {p}, {p}, 'positive', {p}, {p}, {p})
                 """,
-                (rep_id, user_id, purdue_id, now, now),
+                (
+                    rep_id,
+                    user_id,
+                    purdue_id,
+                    "Sample Admissions Representative (Template)" if is_direct else "Sample Faculty Advisor (Template)",
+                    "admissions" if is_direct else "professor",
+                    f"Re: Prospective {target_term} {target_program} Applicant",
+                    (
+                        "Sample triage entry: confirmed direct portal review and shared scholarship/GA link for Dec 1 priority cutoff."
+                        if is_direct
+                        else "Sample triage entry: interested in applicant background; requested CV and link to recent project before Dec 1 review."
+                    ),
+                    "Replace with real replies as they arrive; draft concise follow-up for approval.",
+                    now,
+                    now,
+                ),
             )
 
             visa_specs = [
                 (
                     "program_fit",
                     "Why did you choose this specific university and graduate program?",
-                    "Draft your 30–45s answer naming 2 courses, 1 faculty lab, and your career goal.",
-                    "I chose [University]'s MS in Computer Science because of its [course/lab focus], which builds directly on my undergraduate work in [field] and prepares me for a role in [specific industry role] back home.",
+                    f"Connect your {bachelor_deg} background directly to {target_program} in 30–45 seconds.",
+                    f"I chose [University]'s {target_program} because it builds directly on my {bachelor_deg} training through [2 courses/focus], preparing me for a role in [specific industry role] back home.",
                     "Keep it concise, concrete, and aligned with your SOP.",
                     4,
                 ),
@@ -1845,10 +2128,10 @@ class GradVisaStore:
                 cur,
                 user_id,
                 "quickstart",
-                "fall-2027",
+                target_term.lower().replace(" ", "-"),
                 "seeded",
-                "Seeded Fall 2027 quickstart defaults (9 schools, 3 drafts, 13 docs, 5 tasks, 1 reply template, 2 visa Q&As)",
-                {"counts": counts, "force": force},
+                f"Seeded {target_term} quickstart defaults for {target_program} (route={active_route})",
+                {"counts": counts, "force": force, "route": active_route},
             )
 
         return {

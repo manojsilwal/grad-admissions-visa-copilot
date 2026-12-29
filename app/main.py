@@ -13,7 +13,7 @@ from app.compliance import compliance_router
 from app.config import Settings, get_settings
 from app.db import GradVisaStore
 from app.mcp_server import router as mcp_router
-from app.models import StateImportRequest
+from app.models import StateImportRequest, StudentProfileUpsert
 from app.oauth import OAuthKeyManager, oauth_router, resolve_public_base_url
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -265,6 +265,37 @@ def create_app(database_url: str | None = None, settings: Settings | None = None
     @app.get("/favicon.ico", include_in_schema=False)
     async def favicon() -> Response:
         return Response(status_code=204)
+
+    @app.get("/api/profile", tags=["account"])
+    async def api_get_profile(
+        request: Request,
+        store: GradVisaStore = Depends(_get_store),
+    ) -> dict[str, Any]:
+        profile = store.get_student_profile(request.state.user_id)
+        return {
+            "onboarding_required": not bool(profile and profile.get("onboarding_completed")),
+            "profile": profile,
+        }
+
+    @app.put("/api/profile", tags=["account"])
+    async def api_upsert_profile(
+        request: Request,
+        body: StudentProfileUpsert,
+        reseed_quickstart: bool = Query(default=False),
+        store: GradVisaStore = Depends(_get_store),
+    ) -> dict[str, Any]:
+        profile = store.upsert_student_profile(request.state.user_id, body)
+        qs = (
+            store.seed_quickstart_defaults(request.state.user_id, force=True)
+            if reseed_quickstart
+            else None
+        )
+        return {
+            "onboarding_required": False,
+            "profile": profile,
+            "quickstart": qs,
+            "overview": store.get_dashboard_overview(request.state.user_id),
+        }
 
     @app.post("/api/quickstart/seed", tags=["state"])
     async def api_quickstart_seed(

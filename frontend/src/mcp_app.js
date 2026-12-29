@@ -24,13 +24,14 @@ const state = {
   workspace: null,
   drawnQuestion: null,
   editingDraftId: null,
+  editingProfile: false,
   taskFilter: "open",
   busy: false,
   canCallTools: true,
   canSendMessage: false,
 };
 
-const app = new App({ name: "Grad & Visa Command Center", version: "0.3.0" }, {});
+const app = new App({ name: "Grad & Visa Command Center", version: "0.4.0" }, {});
 
 function esc(val) {
   return String(val ?? "")
@@ -142,6 +143,76 @@ function renderTabs() {
   }).join("");
 }
 
+function routeLabel(route) {
+  const map = {
+    direct_university_rep: "Direct via University Representative",
+    professor_ra_ta_ga: "Through Professors (RA/TA/GA)",
+    hybrid_both: "Hybrid (Both Rep & Professors)",
+    auto_recommend: "Auto-Recommend",
+  };
+  return map[route] || route || "—";
+}
+
+function renderProfileSetupCard() {
+  const prof = state.workspace?.student_profile || state.workspace?.overview?.student_profile || null;
+  const needSetup = state.workspace?.onboarding_required ?? !prof?.onboarding_completed;
+  if (!needSetup && !state.editingProfile && prof) {
+    let roles = prof.eligible_roles || [];
+    if (!roles.length && prof.eligible_roles_json) {
+      try { roles = JSON.parse(prof.eligible_roles_json); } catch { roles = []; }
+    }
+    return `
+      <div class="card">
+        <div class="item-head">
+          <div>
+            <strong>Student Setup Profile:</strong> ${esc(prof.bachelor_degree)} &rarr; ${esc(prof.target_us_master_program)} (${esc(prof.target_term)})
+            <div class="muted">Course type: ${esc(prof.course_type)} · Route: <strong>${esc(routeLabel(prof.application_route))}</strong> · Recommended: ${esc(routeLabel(prof.recommended_route))}</div>
+          </div>
+          ${state.canCallTools ? `<button type="button" class="btn btn-ghost" data-action="profile-edit-open">Edit Setup Profile</button>` : ""}
+        </div>
+        ${roles.length ? `<div class="actions" style="margin-top:6px"><span class="muted">Eligible roles:</span> ${roles.map((r) => `<span class="pill ready">${esc(r)}</span>`).join("")}</div>` : ""}
+        ${prof.route_guidance ? `<div class="muted" style="margin-top:6px">${esc(prof.route_guidance)}</div>` : ""}
+      </div>
+    `;
+  }
+  const p = prof || {};
+  return `
+    <div class="card">
+      <div class="item-head">
+        <h2 style="margin:0">Initial Setup &amp; Route Eligibility</h2>
+        ${!needSetup ? `<button type="button" class="btn btn-ghost" data-action="profile-edit-cancel">Cancel</button>` : ""}
+      </div>
+      <p class="muted" style="margin:0 0 8px">Tell us your completed bachelor's degree, target U.S. Master's course, and whether you want to apply directly with a university representative or through professors for eligible RA/TA/GA assistantship roles.</p>
+      <form id="profileForm">
+        <div class="form-grid">
+          <input name="bachelor_degree" value="${esc(p.bachelor_degree || "")}" placeholder="Completed Bachelor's degree (e.g. B.Sc. CS, BBA)" required />
+          <input name="bachelor_major" value="${esc(p.bachelor_major || "")}" placeholder="Major / specialization (optional)" />
+          <input name="target_us_master_program" value="${esc(p.target_us_master_program || "")}" placeholder="Target U.S. Master's course (e.g. MS Data Science)" required />
+          <input name="target_term" value="${esc(p.target_term || "Fall 2027")}" placeholder="Intake term (e.g. Fall 2027)" />
+          <select name="course_type">
+            <option value="thesis_research" ${p.course_type === "thesis_research" ? "selected" : ""}>Thesis / Research track</option>
+            <option value="coursework_professional" ${p.course_type === "coursework_professional" ? "selected" : ""}>Coursework / Professional track</option>
+            <option value="either_unsure" ${!p.course_type || p.course_type === "either_unsure" ? "selected" : ""}>Open / Unsure</option>
+          </select>
+          <select name="application_route">
+            <option value="auto_recommend" selected>Auto-recommend based on eligibility</option>
+            <option value="direct_university_rep" ${p.application_route === "direct_university_rep" ? "selected" : ""}>Direct with university representative</option>
+            <option value="professor_ra_ta_ga" ${p.application_route === "professor_ra_ta_ga" ? "selected" : ""}>Through professors (RA/TA/GA)</option>
+            <option value="hybrid_both" ${p.application_route === "hybrid_both" ? "selected" : ""}>Hybrid (both)</option>
+          </select>
+          <input name="gpa_or_percentage" value="${esc(p.gpa_or_percentage || "")}" placeholder="GPA or % (optional)" />
+          <input name="research_or_work_experience" value="${esc(p.research_or_work_experience || "")}" placeholder="Research / work experience (optional)" />
+        </div>
+        <label class="muted" style="display:flex;align-items:center;gap:6px;margin-bottom:8px">
+          <input type="checkbox" name="reseed_quickstart" style="width:auto" ${needSetup ? "checked" : ""} />
+          Tailor the 9 quickstart schools, drafts, tasks &amp; visa Q&amp;A to this profile
+        </label>
+        <button type="submit" class="btn">Save Setup &amp; Compute Route</button>
+      </form>
+    </div>
+  `;
+}
+
 function renderOverview() {
   const t = tables();
   const ov = state.workspace?.overview || {};
@@ -170,6 +241,7 @@ function renderOverview() {
       : "";
 
   return `
+    ${renderProfileSetupCard()}
     ${banner}
     ${emptyCta}
     <div class="kpis">
@@ -558,6 +630,36 @@ function bindDynamicEvents() {
 
   const seedBtn = document.querySelector("[data-action='seed-quickstart']");
   if (seedBtn) seedBtn.addEventListener("click", () => handleSeedQuickstart());
+
+  const profEditOpen = document.querySelector("[data-action='profile-edit-open']");
+  if (profEditOpen) profEditOpen.addEventListener("click", () => { state.editingProfile = true; render(); });
+  const profEditCancel = document.querySelector("[data-action='profile-edit-cancel']");
+  if (profEditCancel) profEditCancel.addEventListener("click", () => { state.editingProfile = false; render(); });
+
+  const profileForm = document.getElementById("profileForm");
+  if (profileForm) profileForm.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const fd = new FormData(profileForm);
+    const reseed = Boolean(fd.get("reseed_quickstart"));
+    const res = await callGroupedTool("manage_applications", {
+      profile: {
+        bachelor_degree: String(fd.get("bachelor_degree") || ""),
+        bachelor_major: String(fd.get("bachelor_major") || ""),
+        target_us_master_program: String(fd.get("target_us_master_program") || ""),
+        target_term: String(fd.get("target_term") || "Fall 2027"),
+        course_type: String(fd.get("course_type") || "either_unsure"),
+        application_route: String(fd.get("application_route") || "auto_recommend"),
+        gpa_or_percentage: String(fd.get("gpa_or_percentage") || ""),
+        research_or_work_experience: String(fd.get("research_or_work_experience") || ""),
+      },
+      force_reset_quickstart: reseed,
+    }, "Saving setup profile...");
+    if (res) {
+      state.editingProfile = false;
+      showToast("Setup profile saved & application route tailored.", "ok");
+      render();
+    }
+  });
 
   document.querySelectorAll("[data-action='task-done']").forEach((btn) => {
     btn.addEventListener("click", async () => {

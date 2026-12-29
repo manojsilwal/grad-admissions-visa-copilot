@@ -175,6 +175,38 @@
     </div>
 
     <div class="status-line" id="statusLine">Sign in with OAuth to view your private workspace, or open a local JSON snapshot backup.</div>
+    <section class="card full" id="setupCard" style="margin-bottom:16px">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
+        <h2 style="margin:0">Initial Setup &amp; Route Eligibility</h2>
+        <button type="button" class="btn-secondary" id="toggleSetupBtn" style="display:none">Edit Setup Profile</button>
+      </div>
+      <div id="profileSummary" style="font-size:0.86rem;color:var(--muted);margin-bottom:8px">Complete your bachelor's degree, target U.S. Master's course, and application route (direct with university representative vs through professors for eligible RA/TA/GA roles).</div>
+      <form id="profileSetupForm">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-bottom:8px">
+          <input type="text" id="profBachelor" placeholder="Completed Bachelor's (e.g. B.Sc. CS, BBA)" required />
+          <input type="text" id="profMajor" placeholder="Major / specialization (optional)" />
+          <input type="text" id="profTargetProg" placeholder="Target U.S. Master's (e.g. MS Data Science)" required />
+          <input type="text" id="profTerm" value="Fall 2027" placeholder="Target term (e.g. Fall 2027)" />
+          <select id="profCourseType" style="padding:7px 10px;border:1px solid var(--border);border-radius:6px;font-size:0.85rem">
+            <option value="thesis_research">Thesis / Research track</option>
+            <option value="coursework_professional">Coursework / Professional track</option>
+            <option value="either_unsure" selected>Open / Unsure</option>
+          </select>
+          <select id="profRoute" style="padding:7px 10px;border:1px solid var(--border);border-radius:6px;font-size:0.85rem">
+            <option value="auto_recommend" selected>Auto-recommend based on eligibility</option>
+            <option value="direct_university_rep">Direct with university representative</option>
+            <option value="professor_ra_ta_ga">Through professors (RA/TA/GA)</option>
+            <option value="hybrid_both">Hybrid (both)</option>
+          </select>
+          <input type="text" id="profGpa" placeholder="GPA or % (optional)" />
+          <input type="text" id="profExp" placeholder="Research / work experience (optional)" />
+        </div>
+        <label style="font-size:0.82rem;color:var(--muted);display:inline-flex;align-items:center;gap:6px;margin-right:12px">
+          <input type="checkbox" id="profReseed" /> Tailor 9 quickstart schools, drafts &amp; tasks to this profile
+        </label>
+        <button type="submit">Save Setup &amp; Compute Route</button>
+      </form>
+    </section>
     <div class="kpis" id="kpiRow"></div>
 
     <div class="grid">
@@ -265,6 +297,41 @@
       const replies = t.incoming_replies || [];
       const tasks = t.future_tasks || [];
       const visa = t.visa_qa_sessions || [];
+      const profiles = t.student_profile || [];
+      const prof = profiles[0] || null;
+      const summaryEl = document.getElementById("profileSummary");
+      const formEl = document.getElementById("profileSetupForm");
+      const toggleBtn = document.getElementById("toggleSetupBtn");
+      if (prof && prof.onboarding_completed) {
+        let roles = prof.eligible_roles || [];
+        if (!roles.length && prof.eligible_roles_json) {
+          try { roles = JSON.parse(prof.eligible_roles_json); } catch { roles = []; }
+        }
+        const routeLabels = {
+          direct_university_rep: "Direct via University Representative",
+          professor_ra_ta_ga: "Through Professors (RA/TA/GA)",
+          hybrid_both: "Hybrid (Both Rep & Professors)",
+        };
+        summaryEl.innerHTML =
+          `<strong>${esc(prof.bachelor_degree)}</strong> &rarr; <strong>${esc(prof.target_us_master_program)}</strong> (${esc(prof.target_term)}) ` +
+          `| Track: <strong>${esc(prof.course_type)}</strong> | Route: <strong>${esc(routeLabels[prof.application_route] || prof.application_route)}</strong> ` +
+          `| Recommended: ${esc(routeLabels[prof.recommended_route] || prof.recommended_route)}<br/>` +
+          `${roles.map(r => `<span class="pill ready" style="margin:4px 4px 0 0">${esc(r)}</span>`).join("")}` +
+          `<div style="margin-top:6px">${esc(prof.route_guidance || "")}</div>`;
+        document.getElementById("profBachelor").value = prof.bachelor_degree || "";
+        document.getElementById("profMajor").value = prof.bachelor_major || "";
+        document.getElementById("profTargetProg").value = prof.target_us_master_program || "";
+        document.getElementById("profTerm").value = prof.target_term || "Fall 2027";
+        document.getElementById("profCourseType").value = prof.course_type || "either_unsure";
+        document.getElementById("profRoute").value = prof.application_route || "auto_recommend";
+        document.getElementById("profGpa").value = prof.gpa_or_percentage || "";
+        document.getElementById("profExp").value = prof.research_or_work_experience || "";
+        formEl.style.display = "none";
+        toggleBtn.style.display = "inline-block";
+      } else {
+        formEl.style.display = "block";
+        toggleBtn.style.display = "none";
+      }
       const history = (t.activity_history || []).slice().sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""));
 
       const awaiting = drafts.filter(d => d.status === "draft").length;
@@ -474,6 +541,45 @@
         document.getElementById("statusLine").textContent = `Quickstart failed (HTTP ${res.status}).`;
       }
     }
+
+    document.getElementById("toggleSetupBtn").addEventListener("click", () => {
+      const f = document.getElementById("profileSetupForm");
+      f.style.display = f.style.display === "none" ? "block" : "none";
+    });
+
+    document.getElementById("profileSetupForm").addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const token = getActiveToken();
+      if (!token) {
+        document.getElementById("statusLine").textContent = "Sign in first to save your setup profile.";
+        return;
+      }
+      const reseed = document.getElementById("profReseed").checked;
+      const body = {
+        bachelor_degree: document.getElementById("profBachelor").value.trim(),
+        bachelor_major: document.getElementById("profMajor").value.trim(),
+        target_us_master_program: document.getElementById("profTargetProg").value.trim(),
+        target_term: document.getElementById("profTerm").value.trim() || "Fall 2027",
+        course_type: document.getElementById("profCourseType").value,
+        application_route: document.getElementById("profRoute").value,
+        gpa_or_percentage: document.getElementById("profGpa").value.trim(),
+        research_or_work_experience: document.getElementById("profExp").value.trim(),
+      };
+      const res = await fetch(`/api/profile?reseed_quickstart=${reseed ? "true" : "false"}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(body),
+      });
+      if (res.ok) {
+        document.getElementById("statusLine").textContent = "Setup profile saved & route eligibility computed.";
+        await loadFromApi();
+      } else {
+        document.getElementById("statusLine").textContent = `Could not save setup profile (HTTP ${res.status}).`;
+      }
+    });
 
     document.getElementById("oauthSignInBtn").addEventListener("click", startOAuthPkce);
     document.getElementById("quickstartBtn").addEventListener("click", loadQuickstartDefaults);

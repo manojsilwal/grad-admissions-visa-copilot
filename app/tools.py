@@ -24,6 +24,25 @@ from app.models import (
 MCP_APP_URI = "ui://grad-visa/command-center.html"
 MCP_APP_MIME = "text/html;profile=mcp-app"
 
+ONBOARDING_QUESTIONS: list[dict[str, str]] = [
+    {
+        "field": "bachelor_degree",
+        "question": "What bachelor's degree have you completed (plus major/GPA if you'd like to share)?",
+    },
+    {
+        "field": "target_us_master_program",
+        "question": "Which Master's course/program and intake term do you want to apply for in the USA (e.g., MS Computer Science, MS Data Science, MBA — Fall 2027)?",
+    },
+    {
+        "field": "course_type",
+        "question": "Are you targeting a thesis/research track, a coursework/professional track, or are you open to both?",
+    },
+    {
+        "field": "application_route",
+        "question": "Would you like to apply directly through university representatives/portals, reach out to professors for eligible RA/TA/GA assistantship roles, use a hybrid approach, or let the copilot recommend based on your eligibility and course type?",
+    },
+]
+
 VISA_QUESTION_BANK: dict[str, list[dict[str, str]]] = {
     "program_fit": [
         {
@@ -103,8 +122,10 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         "title": "Open Grad & Visa Command Center",
         "description": (
             "Open the interactive Grad & Visa Command Center UI inline in chat with all 8 tabs "
-            "(Overview, Universities, Email Drafts, Documents, Replies, Tasks, F-1 Visa Prep, History) "
-            "hydrated in a single read-only call."
+            "hydrated in a single read-only call. On initial setup (when onboarding_required is true), "
+            "returns onboarding_questions so the assistant asks the user for their completed bachelor's "
+            "degree, target U.S. Master's course, course type (research vs coursework), and whether to "
+            "apply directly with university representatives or through professors for eligible RA/TA/GA roles."
         ),
         "inputSchema": OpenCopilotDashboardArgs.model_json_schema(),
         "annotations": {
@@ -119,10 +140,11 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         "name": "manage_applications",
         "title": "Manage Applications (Batched)",
         "description": (
-            "Batch-update your graduate application workspace in ONE single call: optionally seed "
-            "Fall 2027 quickstart defaults (9 schools, 3 drafts, 13 docs, 5 tasks, 1 reply template, "
-            "2 F-1 visa Q&As), add/update universities, update Admissions/Visa documents, and add/update "
-            "future tasks. Always returns the updated interactive Command Center UI."
+            "Batch-update your graduate application workspace in ONE single call: save the initial setup "
+            "student profile (completed bachelor's degree, target U.S. Master's course, course type, and "
+            "direct university-rep vs professor RA/TA/GA route with automatic eligibility guidance), "
+            "optionally seed/re-tailor Fall 2027 quickstart defaults, add/update universities, update "
+            "Admissions/Visa documents, and add/update future tasks."
         ),
         "inputSchema": ManageApplicationsArgs.model_json_schema(),
         "annotations": {
@@ -192,18 +214,40 @@ def summarize_tool_output(name: str, output: Any) -> str | None:
     if not isinstance(output, dict):
         return None
     if name == "open_copilot_dashboard":
-        totals = (output.get("workspace") or {}).get("overview", {}).get("totals", {})
-        return (
+        ws = output.get("workspace") or {}
+        totals = ws.get("overview", {}).get("totals", {})
+        base_msg = (
             f"Opened Grad & Visa Command Center (tab: {output.get('ui_tab', 'overview')}). "
             f"{totals.get('universities', 0)} schools, "
             f"{totals.get('drafts_awaiting_approval', 0)} drafts to review, "
             f"{totals.get('open_tasks', 0)} open tasks."
         )
+        if output.get("onboarding_required"):
+            qs = " ".join(f"({i+1}) {q['question']}" for i, q in enumerate(ONBOARDING_QUESTIONS))
+            return (
+                f"{base_msg} Initial setup is not completed yet. Ask the user these setup questions "
+                f"and save them with manage_applications(profile=..., force_reset_quickstart=true): {qs}"
+            )
+        prof = output.get("student_profile") or {}
+        if prof.get("target_us_master_program"):
+            return (
+                f"{base_msg} Profile: {prof.get('bachelor_degree')} -> {prof.get('target_us_master_program')} "
+                f"({prof.get('target_term')}), route: {prof.get('application_route')}."
+            )
+        return base_msg
     if name == "manage_applications":
         parts = []
+        prof = output.get("student_profile")
+        if isinstance(prof, dict) and prof.get("target_us_master_program"):
+            roles = ", ".join(prof.get("eligible_roles") or [])
+            parts.append(
+                f"saved profile ({prof.get('bachelor_degree')} -> {prof.get('target_us_master_program')}, "
+                f"route={prof.get('application_route')}, recommended={prof.get('recommended_route')}, "
+                f"eligible roles: {roles})"
+            )
         qs = output.get("quickstart")
         if isinstance(qs, dict):
-            parts.append("seeded Fall 2027 quickstart defaults" if qs.get("seeded") else "quickstart skipped (workspace already has data)")
+            parts.append("seeded tailored quickstart defaults" if qs.get("seeded") else "quickstart skipped (workspace already has data)")
         for key, label in (("universities", "universities"), ("documents", "documents"), ("tasks", "tasks")):
             items = output.get(key) or []
             if items:
@@ -254,14 +298,23 @@ def dispatch_tool(
         out: dict[str, Any] = {
             "user_id": user_id,
             "ui_tab": parsed.tab,
+            "onboarding_required": workspace["onboarding_required"],
+            "student_profile": workspace["student_profile"],
             "workspace": workspace,
         }
+        if workspace["onboarding_required"]:
+            out["onboarding_questions"] = ONBOARDING_QUESTIONS
         if qs_info is not None:
             out["quickstart"] = {"seeded": qs_info.get("seeded", False)}
         return out
 
     if name == "manage_applications":
         parsed_app = ManageApplicationsArgs.model_validate(args)
+        saved_profile = (
+            store.upsert_student_profile(user_id, parsed_app.profile)
+            if parsed_app.profile is not None
+            else None
+        )
         qs_res = None
         if parsed_app.seed_quickstart or parsed_app.force_reset_quickstart:
             qs_res = store.seed_quickstart_defaults(
@@ -272,22 +325,25 @@ def dispatch_tool(
         updated_docs = [store.update_document(user_id, d) for d in parsed_app.documents]
         updated_tasks = [store.upsert_task(user_id, t) for t in parsed_app.tasks]
 
-        if updated_unis and not (updated_docs or updated_tasks or qs_res):
+        if updated_unis and not (updated_docs or updated_tasks or qs_res or saved_profile):
             ui_tab = "universities"
-        elif updated_docs and not (updated_unis or updated_tasks or qs_res):
+        elif updated_docs and not (updated_unis or updated_tasks or qs_res or saved_profile):
             ui_tab = "documents"
-        elif updated_tasks and not (updated_unis or updated_docs or qs_res):
+        elif updated_tasks and not (updated_unis or updated_docs or qs_res or saved_profile):
             ui_tab = "tasks"
         else:
             ui_tab = "overview"
 
+        workspace = store.get_workspace_state(user_id)
         return {
             "ui_tab": ui_tab,
+            "onboarding_required": workspace["onboarding_required"],
+            "student_profile": saved_profile or workspace["student_profile"],
             "quickstart": qs_res,
             "universities": updated_unis,
             "documents": updated_docs,
             "tasks": updated_tasks,
-            "workspace": store.get_workspace_state(user_id),
+            "workspace": workspace,
         }
 
     if name == "manage_communications":

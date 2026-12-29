@@ -274,6 +274,94 @@ class TestMCPAppAndQuickstart(unittest.TestCase):
         self.assertEqual(ov.json()["totals"]["drafts"], 3)
         self.assertEqual(ov.json()["totals"]["visa_qa_sessions"], 2)
 
+    def test_initial_setup_profile_route_guidance_and_tailored_quickstart(self) -> None:
+        # Before profile setup, onboarding_required is True with onboarding_questions
+        dash = dispatch_tool(self.store, self.user_a, "open_copilot_dashboard", {})
+        self.assertTrue(dash["onboarding_required"])
+        self.assertEqual(len(dash["onboarding_questions"]), 4)
+
+        # Coursework / professional track -> recommends direct_university_rep
+        res_direct = dispatch_tool(
+            self.store,
+            self.user_a,
+            "manage_applications",
+            {
+                "profile": {
+                    "bachelor_degree": "BBA",
+                    "bachelor_major": "Finance",
+                    "target_us_master_program": "MS Business Analytics",
+                    "target_term": "Fall 2027",
+                    "course_type": "coursework_professional",
+                    "application_route": "auto_recommend",
+                },
+                "force_reset_quickstart": True,
+            },
+        )
+        self.assertFalse(res_direct["onboarding_required"])
+        prof_direct = res_direct["student_profile"]
+        self.assertEqual(prof_direct["recommended_route"], "direct_university_rep")
+        self.assertEqual(prof_direct["application_route"], "direct_university_rep")
+        self.assertTrue(any("GA" in r for r in prof_direct["eligible_roles"]))
+        # Quickstart schools & draft 1 tailored to MS Business Analytics + direct rep
+        unis = res_direct["workspace"]["tables"]["universities"]
+        self.assertEqual(len(unis), 9)
+        self.assertTrue(all(u["program"] == "MS Business Analytics" for u in unis))
+        drafts = res_direct["workspace"]["tables"]["email_drafts"]
+        self.assertTrue(any("Representative" in d["recipient_name"] for d in drafts))
+        # Profile preserved across force_reset_quickstart
+        self.assertIsNotNone(res_direct["workspace"]["student_profile"])
+
+        # Thesis / research track -> recommends professor_ra_ta_ga
+        res_res = dispatch_tool(
+            self.store,
+            self.user_b,
+            "manage_applications",
+            {
+                "profile": {
+                    "bachelor_degree": "B.Sc. Computer Science",
+                    "research_or_work_experience": "Undergraduate AI research lab and IEEE paper",
+                    "target_us_master_program": "MS Artificial Intelligence",
+                    "target_term": "Spring 2028",
+                    "course_type": "thesis_research",
+                    "application_route": "auto_recommend",
+                },
+                "force_reset_quickstart": True,
+            },
+        )
+        prof_res = res_res["student_profile"]
+        self.assertEqual(prof_res["recommended_route"], "professor_ra_ta_ga")
+        self.assertTrue(any("RA" in r for r in prof_res["eligible_roles"]))
+        self.assertTrue(
+            all(u["term"] == "Spring 2028" for u in res_res["workspace"]["tables"]["universities"])
+        )
+        self.assertTrue(
+            any("Faculty" in d["recipient_name"] for d in res_res["workspace"]["tables"]["email_drafts"])
+        )
+
+        # REST /api/profile endpoints & tenant isolation + data erasure
+        settings = Settings(auth_mode="dev", dev_user_id="rest-user")
+        app = create_app(database_url=f"sqlite:///{self.db_path}", settings=settings)
+        client = TestClient(app)
+        g1 = client.get("/api/profile")
+        self.assertEqual(g1.status_code, 200)
+        self.assertTrue(g1.json()["onboarding_required"])
+        p1 = client.put(
+            "/api/profile?reseed_quickstart=true",
+            json={
+                "bachelor_degree": "B.E. Civil Engineering",
+                "target_us_master_program": "MS Structural Engineering",
+                "course_type": "either_unsure",
+                "application_route": "auto_recommend",
+            },
+        )
+        self.assertEqual(p1.status_code, 200)
+        self.assertEqual(p1.json()["profile"]["recommended_route"], "hybrid_both")
+        self.assertEqual(p1.json()["overview"]["totals"]["universities"], 9)
+        self.client_del = client.delete("/api/account/data")
+        self.assertEqual(self.client_del.status_code, 200)
+        g2 = client.get("/api/profile")
+        self.assertTrue(g2.json()["onboarding_required"])
+
 
 if __name__ == "__main__":
     unittest.main()

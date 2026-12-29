@@ -13,6 +13,25 @@ DocumentStatus = Literal["missing", "in_progress", "ready", "submitted"]
 TaskStatus = Literal["open", "in_progress", "done", "blocked"]
 TaskPriority = Literal["low", "medium", "high"]
 VisaCategory = Literal["program_fit", "funding", "home_ties", "academic_history", "general"]
+CourseType = Literal["thesis_research", "coursework_professional", "either_unsure"]
+ApplicationRoute = Literal[
+    "direct_university_rep",
+    "professor_ra_ta_ga",
+    "hybrid_both",
+    "auto_recommend",
+]
+
+
+class StudentProfileUpsert(BaseModel):
+    bachelor_degree: str = Field(..., min_length=2, max_length=200)
+    bachelor_major: str = Field(default="", max_length=150)
+    gpa_or_percentage: str = Field(default="", max_length=80)
+    research_or_work_experience: str = Field(default="", max_length=1000)
+    target_us_master_program: str = Field(..., min_length=2, max_length=200)
+    target_term: str = Field(default="Fall 2027", max_length=60)
+    course_type: CourseType = "either_unsure"
+    application_route: ApplicationRoute = "auto_recommend"
+    notes: str = Field(default="", max_length=1000)
 
 
 class UniversityUpsert(BaseModel):
@@ -121,6 +140,7 @@ class OpenCopilotDashboardArgs(BaseModel):
 
 
 class ManageApplicationsArgs(BaseModel):
+    profile: StudentProfileUpsert | None = None
     seed_quickstart: bool = False
     force_reset_quickstart: bool = False
     universities: list[UniversityUpsert] = Field(default_factory=list)

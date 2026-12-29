@@ -17,6 +17,14 @@ Manages the full graduate admissions lifecycle in one repeatable workflow: targe
 
 ## Core Workflow
 
+0. **Complete Initial Student Setup & Application Route Assessment**
+   Before seeding or customizing a new student's dashboard, ask for:
+   - **Bachelor's degree completed** (degree, major, optional GPA/percentage, and any research or work experience).
+   - **Target U.S. Master's course & intake term** (e.g., MS Computer Science, MS Data Science, MBA — Fall 2027).
+   - **Course type:** thesis/research track, coursework/professional track, or open to both.
+   - **Application route:** directly via university representative/admissions portal, through professors for eligible RA/TA/GA assistantship roles, hybrid (both), or auto-recommend based on eligibility & course type.
+   Save the profile via `manage_applications(profile=..., force_reset_quickstart=true)` (using the recommended route: `professor_ra_ta_ga` for research/thesis tracks, `direct_university_rep` for coursework/professional tracks, or `hybrid_both` when exploring both).
+
 1. **Maintain one status dashboard**
    Track four sequential phases for every target program:
    - Phase 1 (Prep & Docs): Academic CV, Statement of Purpose, combined transcript/academic PDF, English test scores, and passport validity.
