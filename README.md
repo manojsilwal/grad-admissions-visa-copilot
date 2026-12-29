@@ -1,12 +1,31 @@
 # Grad & Visa Remote MCP Server
 
-A standalone, multi-user **Streamable HTTP MCP Server** built with FastAPI, SQLite (drop-in PostgreSQL via `DATABASE_URL`), and strict per-user tenant isolation. Designed for managing U.S. graduate school admissions and F-1 visa preparation from Gemini Connectors (`+ Custom`) or any MCP-compatible client.
+A globally accessible, multi-user **Streamable HTTP MCP Server** built with FastAPI, PostgreSQL (Azure Entra Managed Identity or standard URL) / SQLite fallback, **built-in OAuth 2.1 (PKCE `S256` + RFC 9728 + RFC 8414 + RFC 7591 DCR + RS256 JWKS)**, and strict per-user tenant isolation. Designed for managing U.S. graduate school admissions and F-1 visa preparation from Gemini Connectors (`+ Custom`), Claude, or any MCP-compatible client.
+
+## Live Public Deployment (Azure for Students)
+
+- **Dashboard:** https://grad-visa-mcp.blacksmoke-0c9b14da.northcentralus.azurecontainerapps.io/
+- **Remote MCP URL:** `https://grad-visa-mcp.blacksmoke-0c9b14da.northcentralus.azurecontainerapps.io/mcp`
+- **Privacy Policy:** https://grad-visa-mcp.blacksmoke-0c9b14da.northcentralus.azurecontainerapps.io/privacy
+- **Terms of Service:** https://grad-visa-mcp.blacksmoke-0c9b14da.northcentralus.azurecontainerapps.io/terms
+- **OAuth Resource Metadata (RFC 9728):** https://grad-visa-mcp.blacksmoke-0c9b14da.northcentralus.azurecontainerapps.io/.well-known/oauth-protected-resource
+
+See [docs/OAUTH_AND_GEMINI_CONNECT.md](docs/OAUTH_AND_GEMINI_CONNECT.md) for connecting from Gemini Connectors (`+ Custom`).
 
 ## Features
 
 - **Remote Streamable HTTP MCP Endpoint (`/mcp`):** JSON-RPC 2.0 (`initialize`, `tools/list`, `tools/call`, `ping`, notifications) with optional SSE response mode.
-- **Per-User Tenant Isolation:** Every table is scoped by `user_id`, resolved from the OAuth bearer token (or `DEV_USER_ID` in local `dev` mode). Cross-tenant reads, edits, approvals, and snapshot ID overwrites are blocked.
-- **Persistent Multi-User Store (`app/db.py`):** SQLite by default, PostgreSQL drop-in via `DATABASE_URL`, with automatic timestamped `activity_history` logging on every mutation.
+- **Global Multi-User OAuth 2.1 Compliance (`app/oauth.py`):**
+  - RFC 9728 Protected Resource Metadata (`/.well-known/oauth-protected-resource` & `/mcp` variant) + `WWW-Authenticate` `401` challenge.
+  - RFC 8414 / OIDC Discovery (`/.well-known/oauth-authorization-server` & `/.well-known/openid-configuration`).
+  - RFC 7591 Dynamic Client Registration (`/oauth/register`) enforcing strict HTTPS/localhost redirect URIs.
+  - Mandatory PKCE `S256`, CSRF-protected Sign In / Sign Up (`scrypt`), explicit consent, RS256 JWTs (`/oauth/jwks`), rotating refresh tokens with family replay protection, and RFC 7009 revocation (`/oauth/revoke`).
+  - Pre-seeded public Gemini client (`gemini-connector-default`) for `https://vertexaisearch.cloud.google.com/oauth-redirect`.
+- **Privacy & Security Compliance (`app/compliance.py` & `app/main.py`):**
+  - Public `/privacy` and `/terms` pages.
+  - Per-user data export (`GET /api/state/export`), workspace erasure (`DELETE /api/account/data`), and full account deletion (`DELETE /api/account`).
+  - Security headers (`HSTS`, `nosniff`, `DENY`, `no-referrer`, `no-store`), spec-compliant CORS, and per-IP OAuth rate limiting.
+- **Strict Per-User Tenant Isolation (`app/db.py`):** Every table is scoped by authenticated `user_id` with automatic timestamped `activity_history` logging on every mutation. Supports SQLite, PostgreSQL URLs, and passwordless Azure Database for PostgreSQL via Entra Managed Identity (`POSTGRES_AZURE_IAM_AUTH=true`).
 - **15 MCP Tools (`app/tools.py`):**
   - Overview: `dashboard_get_overview`
   - Universities: `university_list`, `university_upsert`
@@ -16,8 +35,7 @@ A standalone, multi-user **Streamable HTTP MCP Server** built with FastAPI, SQLi
   - Future Tasks: `task_list`, `task_upsert`
   - Audit Log: `history_list`
   - F-1 Visa Mock Prep: `visa_mock_question`, `visa_answer_save`
-- **State Snapshots & Static Dashboard:** `/api/state/export`, `/api/state/import`, and `web/dashboard.html` served at `/`.
-- **Portable Agent Skill:** Clean, data-free copy of `skill/SKILL.md` ready to import into Gemini or other agent apps.
+- **Interactive Dashboard & Portable Skill:** `web/dashboard.html` served at `/` (with browser PKCE sign-in, copyable MCP URL, JSON backup/restore, and data deletion) plus clean `skill/SKILL.md`.
 
 ## Quickstart (Local)
 
@@ -36,60 +54,14 @@ uvicorn app.main:app --reload --port 8080
 ## Run Tests
 
 ```bash
-python3 -m unittest discover -s tests -v
+.venv/bin/python -m unittest discover -s tests -v
 ```
 
-## Create & Push to GitHub (`manojsilwal/grad-admissions-visa-copilot`)
+## Azure Container Apps Architecture (Student Instance)
 
-Option A — GitHub CLI (one command):
-
-```bash
-git init -b main
-git add .
-git commit -m "Initial scaffold: Grad & Visa Remote MCP Server"
-gh repo create manojsilwal/grad-admissions-visa-copilot --public --source=. --push
-```
-
-Option B — Standard `git push` (after creating an empty repo on GitHub):
-
-```bash
-git init -b main
-git add .
-git commit -m "Initial scaffold: Grad & Visa Remote MCP Server"
-git remote add origin https://github.com/manojsilwal/grad-admissions-visa-copilot.git
-git push -u origin main
-```
-
-## Deploy
-
-### Azure Container Apps
-
-```bash
-az group create --name rg-grad-visa-mcp --location eastus
-az containerapp up \
-  --name grad-visa-mcp \
-  --resource-group rg-grad-visa-mcp \
-  --location eastus \
-  --source . \
-  --ingress external \
-  --target-port 8080 \
-  --env-vars \
-    AUTH_MODE=oauth \
-    DATABASE_URL="<YOUR_POSTGRES_URL>" \
-    OIDC_ISSUER="<YOUR_OIDC_ISSUER>" \
-    OIDC_AUDIENCE="<YOUR_OIDC_AUDIENCE>" \
-    OIDC_JWKS_URL="<YOUR_OIDC_JWKS_URL>"
-```
-
-### Google Cloud Run
-
-```bash
-gcloud run deploy grad-visa-mcp \
-  --source . \
-  --region us-central1 \
-  --allow-unauthenticated \
-  --port 8080 \
-  --set-env-vars "AUTH_MODE=oauth,DATABASE_URL=<YOUR_POSTGRES_URL>,OIDC_ISSUER=<YOUR_OIDC_ISSUER>,OIDC_AUDIENCE=<YOUR_OIDC_AUDIENCE>,OIDC_JWKS_URL=<YOUR_OIDC_JWKS_URL>"
-```
-
-See [docs/OAUTH_AND_GEMINI_CONNECT.md](docs/OAUTH_AND_GEMINI_CONNECT.md) for OAuth setup and registering `/mcp` inside Gemini Connectors (`+ Custom`).
+- **Resource Group:** `rg-gradvisa-student-northcentralus` (`northcentralus`)
+- **Container Apps Environment:** `gradvisa-env` (Consumption, scale-to-zero enabled)
+- **Container App:** `grad-visa-mcp` (HTTPS-only external ingress, port `8080`, `0.25 vCPU`, `0.5 GiB RAM`, `min-replicas 0`, `max-replicas 3`)
+- **Registry:** `ttstudentacr1d00.azurecr.io/grad-visa-mcp:v1` (`AcrPull` via `grad-visa-mcp-id`)
+- **Database:** Dedicated `grad_visa_mcp` database on `tradetalk-student-pg-1d00.postgres.database.azure.com` owned exclusively by Entra Managed Identity `grad-visa-mcp-id` (zero access to other databases; password auth disabled)
+- **Secrets:** RSA-2048 signing key stored only in Azure Container App secret `oauth-signing-key`

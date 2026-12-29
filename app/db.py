@@ -10,11 +10,16 @@ import json
 import os
 import sqlite3
 import threading
+import time
+import urllib.parse
+import urllib.request
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterator
+
+from app.config import Settings
 
 from app.models import (
     DocumentUpdate,
@@ -141,7 +146,119 @@ CREATE TABLE IF NOT EXISTS visa_qa_sessions (
     updated_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_visa_qa_sessions_user ON visa_qa_sessions(user_id);
+
+CREATE TABLE IF NOT EXISTS oauth_users (
+    id TEXT PRIMARY KEY,
+    email TEXT UNIQUE NOT NULL,
+    display_name TEXT NOT NULL DEFAULT '',
+    password_hash TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS oauth_clients (
+    client_id TEXT PRIMARY KEY,
+    client_secret_hash TEXT NOT NULL DEFAULT '',
+    client_name TEXT NOT NULL,
+    redirect_uris_json TEXT NOT NULL,
+    grant_types_json TEXT NOT NULL,
+    response_types_json TEXT NOT NULL,
+    token_endpoint_auth_method TEXT NOT NULL DEFAULT 'none',
+    scope TEXT NOT NULL DEFAULT 'mcp:read mcp:write',
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS oauth_auth_codes (
+    code_hash TEXT PRIMARY KEY,
+    client_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    redirect_uri TEXT NOT NULL,
+    scope TEXT NOT NULL,
+    code_challenge TEXT NOT NULL,
+    code_challenge_method TEXT NOT NULL,
+    resource TEXT NOT NULL DEFAULT '',
+    expires_at BIGINT NOT NULL,
+    used_at BIGINT,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_oauth_auth_codes_user ON oauth_auth_codes(user_id);
+
+CREATE TABLE IF NOT EXISTS oauth_refresh_tokens (
+    token_hash TEXT PRIMARY KEY,
+    family_id TEXT NOT NULL,
+    client_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    scope TEXT NOT NULL,
+    resource TEXT NOT NULL DEFAULT '',
+    expires_at BIGINT NOT NULL,
+    revoked_at BIGINT,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_oauth_refresh_tokens_family ON oauth_refresh_tokens(family_id);
+CREATE INDEX IF NOT EXISTS idx_oauth_refresh_tokens_user ON oauth_refresh_tokens(user_id);
+
+CREATE TABLE IF NOT EXISTS oauth_revoked_jtis (
+    jti TEXT PRIMARY KEY,
+    expires_at BIGINT NOT NULL,
+    revoked_at BIGINT NOT NULL
+);
 """
+
+
+DEFAULT_GEMINI_CLIENT_ID = "gemini-connector-default"
+DEFAULT_GEMINI_REDIRECT_URIS = [
+    "https://vertexaisearch.cloud.google.com/oauth-redirect",
+]
+
+
+class _AzurePostgresTokenProvider:
+    """Fetches & caches Entra ID access tokens for Azure Database for PostgreSQL."""
+
+    RESOURCE = "https://ossrdbms-aad.database.windows.net"
+
+    def __init__(self, client_id: str = "") -> None:
+        self._client_id = client_id.strip()
+        self._lock = threading.Lock()
+        self._token: str = ""
+        self._expires_on: int = 0
+
+    def get_token(self) -> str:
+        with self._lock:
+            now = int(time.time())
+            if self._token and now < (self._expires_on - 300):
+                return self._token
+
+            endpoint = os.getenv("IDENTITY_ENDPOINT", "").strip()
+            header = os.getenv("IDENTITY_HEADER", "").strip()
+            if not endpoint or not header:
+                raise RuntimeError(
+                    "POSTGRES_AZURE_IAM_AUTH=true requires IDENTITY_ENDPOINT and IDENTITY_HEADER "
+                    "(provided automatically by Azure Container Apps Managed Identity)."
+                )
+
+            params = {
+                "api-version": "2019-08-01",
+                "resource": self.RESOURCE,
+            }
+            if self._client_id:
+                params["client_id"] = self._client_id
+            url = f"{endpoint}?{urllib.parse.urlencode(params)}"
+            req = urllib.request.Request(url, headers={"X-IDENTITY-HEADER": header})
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+
+            token = str(data.get("access_token") or "")
+            if not token:
+                raise RuntimeError("Azure Managed Identity endpoint returned empty access_token.")
+            expires_raw = data.get("expires_on")
+            try:
+                expires_on = int(expires_raw)
+            except (TypeError, ValueError):
+                expires_on = now + 3600
+
+            self._token = token
+            self._expires_on = expires_on
+            return token
 
 
 TABLE_NAMES = (
@@ -156,30 +273,47 @@ TABLE_NAMES = (
 
 
 class GradVisaStore:
-    """Tenant-isolated data store supporting SQLite and PostgreSQL URLs."""
+    """Tenant-isolated data store supporting SQLite, PostgreSQL URLs, and Azure Entra IAM Postgres."""
 
-    def __init__(self, database_url: str = "sqlite:///./data/grad_visa_mcp.db") -> None:
+    def __init__(
+        self,
+        database_url: str = "sqlite:///./data/grad_visa_mcp.db",
+        settings: Settings | None = None,
+    ) -> None:
         self.database_url = database_url
+        self._settings = settings
         self._lock = threading.RLock()
+        self._mem_conn: sqlite3.Connection | None = None
+        self._pg_iam_params: dict[str, Any] | None = None
+        self._token_provider: _AzurePostgresTokenProvider | None = None
 
-        if database_url.startswith("sqlite:///"):
+        if settings and settings.postgres_azure_iam_auth and settings.postgres_host:
+            self.backend = "postgres"
+            self.sqlite_path = ""
+            self._pg_iam_params = {
+                "host": settings.postgres_host,
+                "port": settings.postgres_port,
+                "dbname": settings.postgres_db,
+                "user": settings.postgres_user,
+                "sslmode": settings.postgres_sslmode or "require",
+            }
+            self._token_provider = _AzurePostgresTokenProvider(settings.azure_client_id)
+        elif database_url.startswith("sqlite:///"):
             raw_path = database_url[len("sqlite:///") :]
             self.backend = "sqlite"
             self.sqlite_path = raw_path
             if raw_path != ":memory:":
                 Path(raw_path).parent.mkdir(parents=True, exist_ok=True)
-            self._mem_conn: sqlite3.Connection | None = None
             if raw_path == ":memory:":
                 self._mem_conn = sqlite3.connect(":memory:", check_same_thread=False)
                 self._mem_conn.row_factory = sqlite3.Row
         elif database_url.startswith("postgresql://") or database_url.startswith("postgres://"):
             self.backend = "postgres"
             self.sqlite_path = ""
-            self._mem_conn = None
         else:
             raise ValueError(
                 f"Unsupported DATABASE_URL scheme: {database_url!r}. "
-                "Use 'sqlite:///path/to.db' or 'postgresql://...'."
+                "Use 'sqlite:///path/to.db', 'postgresql://...', or POSTGRES_AZURE_IAM_AUTH=true."
             )
 
         self.init_schema()
@@ -219,7 +353,15 @@ class GradVisaStore:
                     "PostgreSQL DATABASE_URL requires psycopg. Install with: pip install '.[postgres]'"
                 ) from exc
 
-            conn = psycopg.connect(self.database_url, row_factory=dict_row)
+            if self._pg_iam_params is not None and self._token_provider is not None:
+                token = self._token_provider.get_token()
+                conn = psycopg.connect(
+                    **self._pg_iam_params,
+                    password=token,
+                    row_factory=dict_row,
+                )
+            else:
+                conn = psycopg.connect(self.database_url, row_factory=dict_row)
             try:
                 yield conn
                 conn.commit()
@@ -280,6 +422,36 @@ class GradVisaStore:
                 cur = conn.cursor()
                 for stmt in [s.strip() for s in SQLITE_SCHEMA.split(";") if s.strip()]:
                     cur.execute(stmt)
+        self._seed_default_oauth_client()
+
+    def _seed_default_oauth_client(self) -> None:
+        """Seed a public Gemini Connector OAuth client for pre-configured setups."""
+        p = self._ph()
+        now = utc_now_iso()
+        with self._connect() as conn:
+            cur = conn.cursor()
+            cur.execute(
+                f"SELECT client_id FROM oauth_clients WHERE client_id = {p}",
+                (DEFAULT_GEMINI_CLIENT_ID,),
+            )
+            if cur.fetchone():
+                return
+            cur.execute(
+                f"""
+                INSERT INTO oauth_clients
+                    (client_id, client_secret_hash, client_name, redirect_uris_json,
+                     grant_types_json, response_types_json, token_endpoint_auth_method, scope, created_at)
+                VALUES ({p}, '', {p}, {p}, {p}, {p}, 'none', 'mcp:read mcp:write', {p})
+                """,
+                (
+                    DEFAULT_GEMINI_CLIENT_ID,
+                    "Gemini Connectors (Public PKCE Client)",
+                    json.dumps(DEFAULT_GEMINI_REDIRECT_URIS),
+                    json.dumps(["authorization_code", "refresh_token"]),
+                    json.dumps(["code"]),
+                    now,
+                ),
+            )
 
     # --- Dashboard Overview ---
 
@@ -1029,3 +1201,329 @@ class GradVisaStore:
             )
 
         return {"status": "ok", "replace": replace, "imported_counts": counts}
+
+    # --- OAuth 2.1 User, Client, Code & Token Persistence ---
+
+    def create_oauth_user(
+        self,
+        email: str,
+        password_hash: str,
+        display_name: str = "",
+    ) -> dict[str, Any]:
+        p = self._ph()
+        norm_email = email.strip().lower()
+        now = utc_now_iso()
+        user_id = new_id("usr")
+        with self._connect() as conn:
+            cur = conn.cursor()
+            cur.execute(f"SELECT id FROM oauth_users WHERE email = {p}", (norm_email,))
+            if cur.fetchone():
+                raise ValueError("An account with this email already exists.")
+            cur.execute(
+                f"""
+                INSERT INTO oauth_users (id, email, display_name, password_hash, created_at, updated_at)
+                VALUES ({p}, {p}, {p}, {p}, {p}, {p})
+                """,
+                (user_id, norm_email, display_name.strip(), password_hash, now, now),
+            )
+            cur.execute(f"SELECT * FROM oauth_users WHERE id = {p}", (user_id,))
+            return self._row_to_dict(cur.fetchone())
+
+    def get_oauth_user_by_email(self, email: str) -> dict[str, Any] | None:
+        p = self._ph()
+        with self._connect() as conn:
+            cur = conn.cursor()
+            cur.execute(
+                f"SELECT * FROM oauth_users WHERE email = {p}",
+                (email.strip().lower(),),
+            )
+            row = cur.fetchone()
+            return self._row_to_dict(row) if row else None
+
+    def get_oauth_user_by_id(self, user_id: str) -> dict[str, Any] | None:
+        p = self._ph()
+        with self._connect() as conn:
+            cur = conn.cursor()
+            cur.execute(
+                f"SELECT id, email, display_name, created_at, updated_at FROM oauth_users WHERE id = {p}",
+                (user_id,),
+            )
+            row = cur.fetchone()
+            return self._row_to_dict(row) if row else None
+
+    def register_oauth_client(
+        self,
+        *,
+        client_id: str,
+        client_secret_hash: str,
+        client_name: str,
+        redirect_uris: list[str],
+        grant_types: list[str],
+        response_types: list[str],
+        token_endpoint_auth_method: str,
+        scope: str,
+    ) -> dict[str, Any]:
+        p = self._ph()
+        now = utc_now_iso()
+        with self._connect() as conn:
+            cur = conn.cursor()
+            cur.execute(
+                f"""
+                INSERT INTO oauth_clients
+                    (client_id, client_secret_hash, client_name, redirect_uris_json,
+                     grant_types_json, response_types_json, token_endpoint_auth_method, scope, created_at)
+                VALUES ({p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p})
+                """,
+                (
+                    client_id,
+                    client_secret_hash,
+                    client_name,
+                    json.dumps(redirect_uris),
+                    json.dumps(grant_types),
+                    json.dumps(response_types),
+                    token_endpoint_auth_method,
+                    scope,
+                    now,
+                ),
+            )
+        return self.get_oauth_client(client_id) or {}
+
+    def get_oauth_client(self, client_id: str) -> dict[str, Any] | None:
+        p = self._ph()
+        with self._connect() as conn:
+            cur = conn.cursor()
+            cur.execute(f"SELECT * FROM oauth_clients WHERE client_id = {p}", (client_id,))
+            row = cur.fetchone()
+            if not row:
+                return None
+            rec = self._row_to_dict(row)
+            rec["redirect_uris"] = json.loads(rec.pop("redirect_uris_json", "[]"))
+            rec["grant_types"] = json.loads(rec.pop("grant_types_json", "[]"))
+            rec["response_types"] = json.loads(rec.pop("response_types_json", "[]"))
+            return rec
+
+    def create_auth_code(
+        self,
+        *,
+        code_hash: str,
+        client_id: str,
+        user_id: str,
+        redirect_uri: str,
+        scope: str,
+        code_challenge: str,
+        code_challenge_method: str,
+        resource: str,
+        expires_at: int,
+    ) -> None:
+        p = self._ph()
+        now = utc_now_iso()
+        with self._connect() as conn:
+            cur = conn.cursor()
+            cur.execute(
+                f"""
+                INSERT INTO oauth_auth_codes
+                    (code_hash, client_id, user_id, redirect_uri, scope, code_challenge,
+                     code_challenge_method, resource, expires_at, used_at, created_at)
+                VALUES ({p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, NULL, {p})
+                """,
+                (
+                    code_hash,
+                    client_id,
+                    user_id,
+                    redirect_uri,
+                    scope,
+                    code_challenge,
+                    code_challenge_method,
+                    resource,
+                    expires_at,
+                    now,
+                ),
+            )
+
+    def consume_auth_code(self, code_hash: str) -> dict[str, Any] | None:
+        """Atomically mark an unused authorization code as consumed."""
+        p = self._ph()
+        now_ts = int(time.time())
+        with self._connect() as conn:
+            cur = conn.cursor()
+            cur.execute(f"SELECT * FROM oauth_auth_codes WHERE code_hash = {p}", (code_hash,))
+            row = cur.fetchone()
+            if not row:
+                return None
+            rec = self._row_to_dict(row)
+            if rec.get("used_at") is not None or int(rec["expires_at"]) < now_ts:
+                return None
+            cur.execute(
+                f"UPDATE oauth_auth_codes SET used_at = {p} WHERE code_hash = {p} AND used_at IS NULL",
+                (now_ts, code_hash),
+            )
+            if cur.rowcount == 0:
+                return None
+            return rec
+
+    def create_refresh_token(
+        self,
+        *,
+        token_hash: str,
+        family_id: str,
+        client_id: str,
+        user_id: str,
+        scope: str,
+        resource: str,
+        expires_at: int,
+    ) -> None:
+        p = self._ph()
+        now = utc_now_iso()
+        with self._connect() as conn:
+            cur = conn.cursor()
+            cur.execute(
+                f"""
+                INSERT INTO oauth_refresh_tokens
+                    (token_hash, family_id, client_id, user_id, scope, resource, expires_at, revoked_at, created_at)
+                VALUES ({p}, {p}, {p}, {p}, {p}, {p}, {p}, NULL, {p})
+                """,
+                (token_hash, family_id, client_id, user_id, scope, resource, expires_at, now),
+            )
+
+    def rotate_refresh_token(
+        self,
+        *,
+        old_token_hash: str,
+        new_token_hash: str,
+        new_expires_at: int,
+    ) -> dict[str, Any] | None:
+        """Rotate a refresh token; replay of a revoked token revokes the entire family."""
+        p = self._ph()
+        now_ts = int(time.time())
+        now_iso = utc_now_iso()
+        with self._connect() as conn:
+            cur = conn.cursor()
+            cur.execute(
+                f"SELECT * FROM oauth_refresh_tokens WHERE token_hash = {p}",
+                (old_token_hash,),
+            )
+            row = cur.fetchone()
+            if not row:
+                return None
+            rec = self._row_to_dict(row)
+            if rec.get("revoked_at") is not None:
+                # Token reuse detected: revoke entire family.
+                cur.execute(
+                    f"UPDATE oauth_refresh_tokens SET revoked_at = {p} WHERE family_id = {p} AND revoked_at IS NULL",
+                    (now_ts, rec["family_id"]),
+                )
+                return None
+            if int(rec["expires_at"]) < now_ts:
+                cur.execute(
+                    f"UPDATE oauth_refresh_tokens SET revoked_at = {p} WHERE token_hash = {p}",
+                    (now_ts, old_token_hash),
+                )
+                return None
+
+            cur.execute(
+                f"UPDATE oauth_refresh_tokens SET revoked_at = {p} WHERE token_hash = {p} AND revoked_at IS NULL",
+                (now_ts, old_token_hash),
+            )
+            if cur.rowcount == 0:
+                return None
+
+            cur.execute(
+                f"""
+                INSERT INTO oauth_refresh_tokens
+                    (token_hash, family_id, client_id, user_id, scope, resource, expires_at, revoked_at, created_at)
+                VALUES ({p}, {p}, {p}, {p}, {p}, {p}, {p}, NULL, {p})
+                """,
+                (
+                    new_token_hash,
+                    rec["family_id"],
+                    rec["client_id"],
+                    rec["user_id"],
+                    rec["scope"],
+                    rec["resource"],
+                    new_expires_at,
+                    now_iso,
+                ),
+            )
+            return rec
+
+    def revoke_refresh_token(self, token_hash: str) -> bool:
+        p = self._ph()
+        now_ts = int(time.time())
+        with self._connect() as conn:
+            cur = conn.cursor()
+            cur.execute(
+                f"SELECT family_id FROM oauth_refresh_tokens WHERE token_hash = {p}",
+                (token_hash,),
+            )
+            row = cur.fetchone()
+            if not row:
+                return False
+            cur.execute(
+                f"UPDATE oauth_refresh_tokens SET revoked_at = {p} WHERE family_id = {p} AND revoked_at IS NULL",
+                (now_ts, row["family_id"]),
+            )
+            return True
+
+    def revoke_jti(self, jti: str, expires_at: int) -> None:
+        p = self._ph()
+        now_ts = int(time.time())
+        with self._connect() as conn:
+            cur = conn.cursor()
+            if self.backend == "sqlite":
+                cur.execute(
+                    f"INSERT OR REPLACE INTO oauth_revoked_jtis (jti, expires_at, revoked_at) VALUES ({p}, {p}, {p})",
+                    (jti, expires_at, now_ts),
+                )
+            else:
+                cur.execute(
+                    f"""
+                    INSERT INTO oauth_revoked_jtis (jti, expires_at, revoked_at)
+                    VALUES ({p}, {p}, {p})
+                    ON CONFLICT (jti) DO UPDATE SET expires_at = EXCLUDED.expires_at, revoked_at = EXCLUDED.revoked_at
+                    """,
+                    (jti, expires_at, now_ts),
+                )
+            # Lazy cleanup of expired revocation rows
+            cur.execute(f"DELETE FROM oauth_revoked_jtis WHERE expires_at < {p}", (now_ts,))
+
+    def is_jti_revoked(self, jti: str) -> bool:
+        p = self._ph()
+        with self._connect() as conn:
+            cur = conn.cursor()
+            cur.execute(f"SELECT jti FROM oauth_revoked_jtis WHERE jti = {p}", (jti,))
+            return cur.fetchone() is not None
+
+    # --- GDPR / CCPA Data Export & Erasure ---
+
+    def delete_user_data(self, user_id: str) -> dict[str, int]:
+        """Erase all application records for one user while keeping their account."""
+        p = self._ph()
+        deleted: dict[str, int] = {}
+        with self._connect() as conn:
+            cur = conn.cursor()
+            for table in TABLE_NAMES:
+                cur.execute(f"DELETE FROM {table} WHERE user_id = {p}", (user_id,))
+                deleted[table] = int(cur.rowcount or 0)
+        return deleted
+
+    def delete_user_account(self, user_id: str) -> dict[str, Any]:
+        """Full erasure: deletes all application records, OAuth codes/tokens, and account row."""
+        p = self._ph()
+        deleted: dict[str, int] = {}
+        with self._connect() as conn:
+            cur = conn.cursor()
+            for table in TABLE_NAMES:
+                cur.execute(f"DELETE FROM {table} WHERE user_id = {p}", (user_id,))
+                deleted[table] = int(cur.rowcount or 0)
+            cur.execute(f"DELETE FROM oauth_auth_codes WHERE user_id = {p}", (user_id,))
+            deleted["oauth_auth_codes"] = int(cur.rowcount or 0)
+            cur.execute(f"DELETE FROM oauth_refresh_tokens WHERE user_id = {p}", (user_id,))
+            deleted["oauth_refresh_tokens"] = int(cur.rowcount or 0)
+            cur.execute(f"DELETE FROM oauth_users WHERE id = {p}", (user_id,))
+            account_deleted = bool(cur.rowcount and cur.rowcount > 0)
+        return {
+            "status": "deleted",
+            "user_id": user_id,
+            "account_deleted": account_deleted,
+            "deleted_counts": deleted,
+        }

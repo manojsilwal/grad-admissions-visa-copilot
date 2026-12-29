@@ -41,7 +41,7 @@
       border: 1px solid var(--border);
       border-radius: 6px;
       font-size: 0.85rem;
-      min-width: 180px;
+      min-width: 170px;
     }
     button, .file-btn {
       background: var(--accent);
@@ -58,8 +58,32 @@
       color: var(--text);
       border: 1px solid var(--border);
     }
+    .btn-danger {
+      background: var(--surface);
+      color: var(--bad);
+      border: 1px solid #fecaca;
+    }
     input[type="file"] { display: none; }
     main { max-width: 1200px; margin: 0 auto; padding: 20px 24px 48px; }
+    .connect-bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin-bottom: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.85rem;
+    }
+    .connect-bar code {
+      background: #f1f5f9;
+      padding: 3px 7px;
+      border-radius: 5px;
+      word-break: break-all;
+    }
     .status-line { color: var(--muted); font-size: 0.85rem; margin-bottom: 14px; }
     .kpis {
       display: grid;
@@ -110,6 +134,18 @@
     .pill.missing, .pill.blocked, .pill.negative { background: #fee2e2; color: var(--bad); }
     .empty { color: var(--muted); font-size: 0.85rem; margin: 6px 0; }
     .full { grid-column: 1 / -1; }
+    footer {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 24px 32px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    footer a { color: var(--accent); text-decoration: none; }
   </style>
 </head>
 <body>
@@ -118,16 +154,26 @@
       <h1>Grad &amp; Visa Copilot Dashboard</h1>
     </div>
     <div class="controls">
+      <button type="button" id="oauthSignInBtn">Sign In / Sign Up (OAuth)</button>
       <input type="password" id="bearerToken" placeholder="Optional Bearer token" />
-      <button type="button" id="loadApiBtn">Refresh from /api/state/export</button>
-      <label class="file-btn btn-secondary" for="snapshotFile">Load JSON Snapshot</label>
+      <button type="button" class="btn-secondary" id="loadApiBtn">Refresh</button>
+      <label class="file-btn btn-secondary" for="snapshotFile">Load JSON</label>
       <input type="file" id="snapshotFile" accept="application/json,.json" />
       <button type="button" class="btn-secondary" id="downloadBtn">Download JSON</button>
+      <button type="button" class="btn-danger" id="deleteDataBtn">Delete My Data</button>
     </div>
   </header>
 
   <main>
-    <div class="status-line" id="statusLine">Load live data from <code>/api/state/export</code> or open a local JSON snapshot backup.</div>
+    <div class="connect-bar">
+      <div>
+        <strong>Gemini / MCP Remote URL:</strong>
+        <code id="mcpUrlText">/mcp</code>
+      </div>
+      <button type="button" class="btn-secondary" id="copyMcpBtn">Copy Remote MCP URL</button>
+    </div>
+
+    <div class="status-line" id="statusLine">Sign in with OAuth to view your private workspace, or open a local JSON snapshot backup.</div>
     <div class="kpis" id="kpiRow"></div>
 
     <div class="grid">
@@ -168,8 +214,26 @@
     </div>
   </main>
 
+  <footer>
+    <span>Organizational aid only — not legal or immigration advice. Never store passport or bank account numbers.</span>
+    <span>
+      <a href="/privacy">Privacy Policy</a> &middot;
+      <a href="/terms">Terms of Service</a> &middot;
+      <a href="/.well-known/oauth-protected-resource">OAuth Resource Metadata</a>
+    </span>
+  </footer>
+
   <script>
+    const TOKEN_KEY = "gv_access_token";
+    const PKCE_VERIFIER_KEY = "gv_pkce_verifier";
+    const PKCE_STATE_KEY = "gv_pkce_state";
+    const CLIENT_ID_KEY = "gv_client_id";
     let currentSnapshot = null;
+
+    function getActiveToken() {
+      const manual = document.getElementById("bearerToken").value.trim();
+      return manual || sessionStorage.getItem(TOKEN_KEY) || "";
+    }
 
     function esc(value) {
       return String(value ?? "")
@@ -256,12 +320,109 @@
         `Tenant: ${snapshot.user_id || "local"} | Exported: ${snapshot.exported_at || "snapshot"} | Total events: ${history.length}`;
     }
 
+    function b64url(bytes) {
+      let str = "";
+      bytes.forEach(b => str += String.fromCharCode(b));
+      return btoa(str).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+    }
+
+    async function startOAuthPkce() {
+      const redirectUri = `${window.location.origin}/`;
+      let clientId = sessionStorage.getItem(CLIENT_ID_KEY);
+      if (!clientId) {
+        const regRes = await fetch("/oauth/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            client_name: "Grad & Visa Web Dashboard",
+            redirect_uris: [redirectUri],
+            token_endpoint_auth_method: "none",
+            grant_types: ["authorization_code", "refresh_token"],
+          }),
+        });
+        if (!regRes.ok) {
+          document.getElementById("statusLine").textContent = `OAuth client registration failed (HTTP ${regRes.status}).`;
+          return;
+        }
+        const reg = await regRes.json();
+        clientId = reg.client_id;
+        sessionStorage.setItem(CLIENT_ID_KEY, clientId);
+      }
+
+      const verifierBytes = new Uint8Array(32);
+      crypto.getRandomValues(verifierBytes);
+      const verifier = b64url(verifierBytes);
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
+      const challenge = b64url(new Uint8Array(digest));
+      const stateBytes = new Uint8Array(16);
+      crypto.getRandomValues(stateBytes);
+      const state = b64url(stateBytes);
+
+      sessionStorage.setItem(PKCE_VERIFIER_KEY, verifier);
+      sessionStorage.setItem(PKCE_STATE_KEY, state);
+
+      const url = new URL("/oauth/authorize", window.location.origin);
+      url.searchParams.set("response_type", "code");
+      url.searchParams.set("client_id", clientId);
+      url.searchParams.set("redirect_uri", redirectUri);
+      url.searchParams.set("scope", "mcp:read mcp:write");
+      url.searchParams.set("state", state);
+      url.searchParams.set("code_challenge", challenge);
+      url.searchParams.set("code_challenge_method", "S256");
+      url.searchParams.set("resource", `${window.location.origin}/mcp`);
+      window.location.href = url.toString();
+    }
+
+    async function handleOAuthCallbackIfPresent() {
+      const params = new URLSearchParams(window.location.search);
+      const code = params.get("code");
+      const state = params.get("state");
+      if (!code) return false;
+
+      const expectedState = sessionStorage.getItem(PKCE_STATE_KEY);
+      const verifier = sessionStorage.getItem(PKCE_VERIFIER_KEY);
+      const clientId = sessionStorage.getItem(CLIENT_ID_KEY);
+      window.history.replaceState({}, document.title, window.location.pathname);
+
+      if (!verifier || !clientId || state !== expectedState) {
+        document.getElementById("statusLine").textContent = "OAuth state check failed; please click Sign In again.";
+        return false;
+      }
+
+      const form = new URLSearchParams({
+        grant_type: "authorization_code",
+        client_id: clientId,
+        code,
+        redirect_uri: `${window.location.origin}/`,
+        code_verifier: verifier,
+      });
+      const res = await fetch("/oauth/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: form,
+      });
+      if (!res.ok) {
+        document.getElementById("statusLine").textContent = `OAuth token exchange failed (HTTP ${res.status}).`;
+        return false;
+      }
+      const tok = await res.json();
+      sessionStorage.setItem(TOKEN_KEY, tok.access_token);
+      sessionStorage.removeItem(PKCE_VERIFIER_KEY);
+      sessionStorage.removeItem(PKCE_STATE_KEY);
+      return true;
+    }
+
     async function loadFromApi() {
-      const token = document.getElementById("bearerToken").value.trim();
+      const token = getActiveToken();
       const headers = token ? { Authorization: `Bearer ${token}` } : {};
       document.getElementById("statusLine").textContent = "Fetching /api/state/export...";
       try {
         const res = await fetch("/api/state/export", { headers });
+        if (res.status === 401) {
+          document.getElementById("statusLine").textContent =
+            "Authentication required. Click 'Sign In / Sign Up (OAuth)' above, or paste a Bearer token.";
+          return;
+        }
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         renderSnapshot(data);
@@ -270,7 +431,36 @@
       }
     }
 
+    async function deleteMyData() {
+      const token = getActiveToken();
+      if (!token) {
+        document.getElementById("statusLine").textContent = "Sign in first to delete your workspace data.";
+        return;
+      }
+      if (!confirm("Erase ALL your universities, drafts, documents, replies, tasks, visa Q&A, and history? This cannot be undone.")) {
+        return;
+      }
+      const res = await fetch("/api/account/data", {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        document.getElementById("statusLine").textContent = "All your workspace records have been deleted.";
+        await loadFromApi();
+      } else {
+        document.getElementById("statusLine").textContent = `Delete failed (HTTP ${res.status}).`;
+      }
+    }
+
+    document.getElementById("oauthSignInBtn").addEventListener("click", startOAuthPkce);
     document.getElementById("loadApiBtn").addEventListener("click", loadFromApi);
+    document.getElementById("deleteDataBtn").addEventListener("click", deleteMyData);
+    document.getElementById("copyMcpBtn").addEventListener("click", async () => {
+      const url = `${window.location.origin}/mcp`;
+      await navigator.clipboard.writeText(url);
+      document.getElementById("copyMcpBtn").textContent = "Copied!";
+      setTimeout(() => document.getElementById("copyMcpBtn").textContent = "Copy Remote MCP URL", 1800);
+    });
     document.getElementById("snapshotFile").addEventListener("change", (ev) => {
       const file = ev.target.files[0];
       if (!file) return;
@@ -296,7 +486,8 @@
     });
 
     if (window.location.protocol.startsWith("http")) {
-      loadFromApi();
+      document.getElementById("mcpUrlText").textContent = `${window.location.origin}/mcp`;
+      handleOAuthCallbackIfPresent().then(() => loadFromApi());
     }
   </script>
 </body>

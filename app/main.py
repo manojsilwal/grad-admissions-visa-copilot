@@ -1,4 +1,4 @@
-"""FastAPI entrypoint with tenant isolation middleware, REST snapshot API, and /mcp endpoint."""
+"""FastAPI entrypoint with OAuth 2.1, tenant isolation, compliance headers, and /mcp endpoint."""
 
 from __future__ import annotations
 
@@ -9,27 +9,47 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 
+from app.compliance import compliance_router
 from app.config import Settings, get_settings
 from app.db import GradVisaStore
 from app.mcp_server import router as mcp_router
 from app.models import StateImportRequest
+from app.oauth import OAuthKeyManager, oauth_router, resolve_public_base_url
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DASHBOARD_HTML = BASE_DIR / "web" / "dashboard.html"
 
+PUBLIC_PATHS = {
+    "/health",
+    "/",
+    "/dashboard",
+    "/openapi.json",
+    "/docs",
+    "/redoc",
+    "/privacy",
+    "/terms",
+    "/.well-known/oauth-protected-resource",
+    "/.well-known/oauth-protected-resource/mcp",
+    "/.well-known/oauth-authorization-server",
+    "/.well-known/openid-configuration",
+    "/oauth/jwks",
+    "/oauth/register",
+    "/oauth/authorize",
+    "/oauth/token",
+    "/oauth/revoke",
+}
 
-def verify_bearer_token(token: str, settings: Settings) -> str | None:
-    """Pluggable OAuth/OIDC bearer token verification hook.
 
-    Production integration:
-      1. Install optional auth deps: `pip install '.[auth]'`
-      2. Fetch & cache signing keys from `settings.oidc_jwks_url`
-      3. Verify signature, `exp`, `iss == settings.oidc_issuer`, and `aud == settings.oidc_audience`
-      4. Return the stable tenant identifier claim (`sub` or `oid`)
-
-    Local testing hook:
-      Set `DEV_BEARER_TOKENS="alice-token:alice,bob-token:bob"` in `.env`.
-    """
+def verify_bearer_token(
+    token: str,
+    settings: Settings,
+    *,
+    oauth_keys: OAuthKeyManager | None = None,
+    store: GradVisaStore | None = None,
+    base_url: str = "",
+) -> str | None:
+    """Verify Bearer token against local dev map, built-in OAuth 2.1 RS256 JWKS, or external OIDC."""
+    # 1. Optional local dev token map (never set in production)
     if settings.dev_bearer_tokens:
         mapping: dict[str, str] = {}
         for pair in settings.dev_bearer_tokens.split(","):
@@ -39,11 +59,25 @@ def verify_bearer_token(token: str, settings: Settings) -> str | None:
         if token in mapping:
             return mapping[token]
 
-    # Hook for OIDC JWT verification (see docs/OAUTH_AND_GEMINI_CONNECT.md).
+    # 2. Built-in OAuth 2.1 Authorization Server RS256 JWT
+    if oauth_keys is not None and base_url:
+        claims = oauth_keys.verify_local_access_token(
+            token,
+            expected_issuer=base_url,
+            expected_audiences=[f"{base_url}/mcp", base_url],
+        )
+        if claims:
+            jti = claims.get("jti")
+            if jti and store is not None and store.is_jti_revoked(str(jti)):
+                return None
+            sub = claims.get("sub")
+            return str(sub) if sub else None
+
+    # 3. Optional external OIDC JWKS verification
     if settings.oidc_jwks_url:
         try:
-            import jwt  # type: ignore[import-not-found]
-            from jwt import PyJWKClient  # type: ignore[import-not-found]
+            import jwt
+            from jwt import PyJWKClient
 
             jwks_client = PyJWKClient(settings.oidc_jwks_url)
             signing_key = jwks_client.get_signing_key_from_jwt(token)
@@ -62,28 +96,62 @@ def verify_bearer_token(token: str, settings: Settings) -> str | None:
     return None
 
 
+def _unauthorized_response(request: Request, base_url: str, detail: str) -> JSONResponse:
+    www_auth = (
+        f'Bearer realm="grad-visa-mcp", '
+        f'resource_metadata="{base_url}/.well-known/oauth-protected-resource", '
+        f'scope="mcp:read mcp:write"'
+    )
+    if request.url.path == "/mcp" and request.method == "POST":
+        body: dict[str, Any] = {
+            "jsonrpc": "2.0",
+            "id": None,
+            "error": {"code": -32001, "message": "unauthorized", "data": detail},
+        }
+    else:
+        body = {"detail": detail}
+    return JSONResponse(status_code=401, content=body, headers={"WWW-Authenticate": www_auth})
+
+
 def create_app(database_url: str | None = None, settings: Settings | None = None) -> FastAPI:
     cfg = settings or get_settings()
     app = FastAPI(title=cfg.app_name, version=cfg.app_version)
     app.state.settings = cfg
-    app.state.store = GradVisaStore(database_url or cfg.database_url)
+    app.state.oauth_keys = OAuthKeyManager(cfg)
+    app.state.store = GradVisaStore(
+        database_url or cfg.database_url,
+        settings=None if database_url else cfg,
+    )
 
+    allow_wildcard = "*" in cfg.cors_origins
     app.add_middleware(
         CORSMiddleware,
         allow_origins=cfg.cors_origins,
-        allow_credentials=True,
+        allow_credentials=not allow_wildcard,
         allow_methods=["*"],
         allow_headers=["*"],
+        expose_headers=["Mcp-Session-Id", "WWW-Authenticate"],
     )
+
+    @app.middleware("http")
+    async def security_headers_middleware(request: Request, call_next: Any):
+        response = await call_next(request)
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        if request.url.path.startswith("/api/") or request.url.path == "/oauth/token":
+            response.headers.setdefault("Cache-Control", "no-store")
+        return response
 
     @app.middleware("http")
     async def tenant_isolation_middleware(request: Request, call_next: Any):
         path = request.url.path
-        public_paths = {"/health", "/", "/dashboard", "/openapi.json", "/docs", "/redoc"}
-        if request.method == "OPTIONS" or path in public_paths:
+        if request.method == "OPTIONS" or path in PUBLIC_PATHS:
             request.state.user_id = cfg.dev_user_id
             return await call_next(request)
 
+        base_url = resolve_public_base_url(request, cfg)
         auth_header = request.headers.get("authorization", "")
         bearer_token = ""
         if auth_header.lower().startswith("bearer "):
@@ -91,28 +159,28 @@ def create_app(database_url: str | None = None, settings: Settings | None = None
 
         user_id: str | None = None
         if bearer_token:
-            user_id = verify_bearer_token(bearer_token, cfg)
+            user_id = verify_bearer_token(
+                bearer_token,
+                cfg,
+                oauth_keys=request.app.state.oauth_keys,
+                store=request.app.state.store,
+                base_url=base_url,
+            )
             if not user_id:
-                return JSONResponse(
-                    status_code=401,
-                    content={"detail": "Invalid or expired bearer token."},
-                    headers={"WWW-Authenticate": "Bearer"},
-                )
+                return _unauthorized_response(request, base_url, "Invalid or expired bearer token.")
         elif cfg.auth_mode in {"dev", "hybrid"}:
             if cfg.allow_dev_user_header:
                 user_id = request.headers.get("x-dev-user-id") or cfg.dev_user_id
             else:
                 user_id = cfg.dev_user_id
         else:
-            return JSONResponse(
-                status_code=401,
-                content={"detail": "Authorization Bearer token required."},
-                headers={"WWW-Authenticate": "Bearer"},
-            )
+            return _unauthorized_response(request, base_url, "Authorization Bearer token required.")
 
         request.state.user_id = user_id
         return await call_next(request)
 
+    app.include_router(oauth_router)
+    app.include_router(compliance_router)
     app.include_router(mcp_router)
 
     def _get_store(request: Request) -> GradVisaStore:
@@ -121,12 +189,30 @@ def create_app(database_url: str | None = None, settings: Settings | None = None
     @app.get("/health", tags=["system"])
     async def health(request: Request) -> dict[str, Any]:
         store = _get_store(request)
+        base_url = resolve_public_base_url(request, cfg)
         return {
             "status": "ok",
             "app": cfg.app_name,
             "version": cfg.app_version,
             "backend": store.backend,
             "auth_mode": cfg.auth_mode,
+            "oauth_enabled": True,
+            "public_base_url": base_url,
+        }
+
+    @app.get("/api/me", tags=["account"])
+    async def api_me(
+        request: Request,
+        store: GradVisaStore = Depends(_get_store),
+    ) -> dict[str, Any]:
+        user_id: str = request.state.user_id
+        base_url = resolve_public_base_url(request, cfg)
+        user = store.get_oauth_user_by_id(user_id)
+        return {
+            "user_id": user_id,
+            "email": user["email"] if user else None,
+            "display_name": user["display_name"] if user else None,
+            "mcp_url": f"{base_url}/mcp",
         }
 
     @app.get("/api/dashboard", tags=["state"])
@@ -159,6 +245,21 @@ def create_app(database_url: str | None = None, settings: Settings | None = None
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.delete("/api/account/data", tags=["account"])
+    async def api_delete_data(
+        request: Request,
+        store: GradVisaStore = Depends(_get_store),
+    ) -> dict[str, Any]:
+        deleted = store.delete_user_data(request.state.user_id)
+        return {"status": "ok", "user_id": request.state.user_id, "deleted_counts": deleted}
+
+    @app.delete("/api/account", tags=["account"])
+    async def api_delete_account(
+        request: Request,
+        store: GradVisaStore = Depends(_get_store),
+    ) -> dict[str, Any]:
+        return store.delete_user_account(request.state.user_id)
 
     @app.get("/", include_in_schema=False)
     @app.get("/dashboard", include_in_schema=False)

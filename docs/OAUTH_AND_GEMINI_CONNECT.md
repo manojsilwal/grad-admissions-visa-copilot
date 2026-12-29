@@ -1,57 +1,30 @@
-# OAuth Setup & Connecting to Gemini Connectors (`+ Custom`)
+# OAuth 2.1 Setup, Compliance & Connecting to Gemini Connectors (`+ Custom`)
 
-This server exposes a remote **Streamable HTTP MCP** endpoint at `/mcp` with per-user tenant isolation. Every database table is partitioned by `user_id`, resolved inside `tenant_isolation_middleware` in `app/main.py`.
+This server exposes a globally reachable, multi-user **Streamable HTTP MCP** endpoint at `/mcp` implementing the **MCP Authorization Specification (OAuth 2.1 + PKCE `S256` + RFC 9728 + RFC 8414 + RFC 7591 DCR + RFC 7009 Revocation)**.
 
-## 1. Local Development Modes
+## Live Public Endpoint (Azure for Students — North Central US)
 
-| `AUTH_MODE` | Behavior | Best For |
-| --- | --- | --- |
-| `dev` | Uses `DEV_USER_ID` (default `dev-user`). Optional `X-Dev-User-Id` header only if `ALLOW_DEV_USER_HEADER=true`. | Local single-user testing |
-| `hybrid` | Validates `Authorization: Bearer <token>` if sent; otherwise falls back to `DEV_USER_ID`. | Staging |
-| `oauth` | Strictly requires a valid `Authorization: Bearer <token>`. Unauthenticated calls receive HTTP `401`. | Production / multi-user |
+- **Dashboard:** `https://grad-visa-mcp.blacksmoke-0c9b14da.northcentralus.azurecontainerapps.io/`
+- **Remote MCP Endpoint:** `https://grad-visa-mcp.blacksmoke-0c9b14da.northcentralus.azurecontainerapps.io/mcp`
+- **RFC 9728 Protected Resource Metadata:** `https://grad-visa-mcp.blacksmoke-0c9b14da.northcentralus.azurecontainerapps.io/.well-known/oauth-protected-resource`
+- **RFC 8414 Authorization Server Metadata:** `https://grad-visa-mcp.blacksmoke-0c9b14da.northcentralus.azurecontainerapps.io/.well-known/oauth-authorization-server`
+- **Privacy Policy:** `https://grad-visa-mcp.blacksmoke-0c9b14da.northcentralus.azurecontainerapps.io/privacy`
+- **Terms of Service:** `https://grad-visa-mcp.blacksmoke-0c9b14da.northcentralus.azurecontainerapps.io/terms`
 
-For quick local multi-user testing without an external IdP, set:
+## 1. How Anyone Connects in Gemini (`+ Custom` Remote MCP)
 
-```bash
-AUTH_MODE=oauth
-DEV_BEARER_TOKENS="alice-local-token:user-alice,bob-local-token:user-bob"
-```
-
-Do **not** set `DEV_BEARER_TOKENS` in production.
-
-## 2. Production OAuth / OIDC Setup
-
-Install the optional JWT dependency:
-
-```bash
-pip install ".[auth]"
-```
-
-Set these environment variables in Azure Container Apps, Cloud Run, or your host:
-
-```bash
-AUTH_MODE=oauth
-OIDC_ISSUER=https://login.microsoftonline.com/<TENANT_ID>/v2.0
-OIDC_AUDIENCE=api://<APP_CLIENT_ID>
-OIDC_JWKS_URL=https://login.microsoftonline.com/<TENANT_ID>/discovery/v2.0/keys
-```
-
-Alternative providers work with the exact same `PyJWKClient` hook in `app/main.py`:
-
-- **Google Identity:** `OIDC_ISSUER=https://accounts.google.com`, `OIDC_JWKS_URL=https://www.googleapis.com/oauth2/v3/certs`
-- **Auth0:** `OIDC_ISSUER=https://<DOMAIN>/`, `OIDC_JWKS_URL=https://<DOMAIN>/.well-known/jwks.json`
-- **Clerk / Keycloak / Supabase:** Point `OIDC_ISSUER` and `OIDC_JWKS_URL` to your tenant's JWKS endpoint.
-
-## 3. Connecting in Gemini (`+ Custom` Remote MCP)
-
-1. Deploy this server over HTTPS (for example, `https://grad-visa-mcp.example.com`).
-2. Verify `/health` returns `{"status": "ok"}`.
-3. In Gemini, open **Settings / Apps / Connectors -> `+ Custom`**.
-4. Enter:
+1. Open **Gemini -> Settings / Apps / Connectors -> `+ Custom`**.
+2. Enter:
    - **Name:** `Grad & Visa Copilot`
-   - **Remote MCP URL:** `https://grad-visa-mcp.example.com/mcp`
-   - **Authentication:** OAuth (using your registered client ID/secret and scopes) or Bearer token if supported.
-5. Gemini will call `initialize` and `tools/list` and discover all 15 tools:
+   - **Remote MCP URL:** `https://grad-visa-mcp.blacksmoke-0c9b14da.northcentralus.azurecontainerapps.io/mcp`
+   - **Authentication:** OAuth (auto-discovered via `/.well-known/oauth-protected-resource` & `/.well-known/oauth-authorization-server`).
+     - If your client asks for a pre-registered public client ID instead of Dynamic Client Registration (`/oauth/register`):
+       - **Client ID:** `gemini-connector-default`
+       - **Client Secret:** *(leave blank — public PKCE `S256` client)*
+       - **Redirect URI:** `https://vertexaisearch.cloud.google.com/oauth-redirect`
+       - **Scopes:** `mcp:read mcp:write`
+3. When prompted, click **Create Account** (with your email & a 10+ character password) or **Sign In**, review the requested scopes, and click **Authorize & Connect**.
+4. Gemini discovers all **15 isolated per-user tools**:
    - `dashboard_get_overview`
    - `university_list`, `university_upsert`
    - `draft_create`, `draft_edit`, `draft_approve`
@@ -61,10 +34,43 @@ Alternative providers work with the exact same `PyJWKClient` hook in `app/main.p
    - `history_list`
    - `visa_mock_question`, `visa_answer_save`
 
-## 4. Security Checklist
+## 2. OAuth 2.1 Compliance Endpoints
 
-- Keep `ALLOW_DEV_USER_HEADER=false` in production.
-- Never store passport numbers, bank account numbers, or raw credentials in `notes` or `file_ref`.
-- Use managed PostgreSQL (`DATABASE_URL=postgresql://...`) for durable multi-user storage across container restarts.
-- Restrict `CORS_ORIGINS` to your dashboard and trusted origins instead of `*`.
-- Enforce human review: `draft_approve` intentionally never sends outbound emails silently.
+| Endpoint | Standard | Purpose |
+| --- | --- | --- |
+| `GET /.well-known/oauth-protected-resource` | RFC 9728 | Declares `/mcp` resource & trusted authorization server |
+| `GET /.well-known/oauth-protected-resource/mcp` | RFC 9728 | Path-specific protected resource metadata |
+| `GET /.well-known/oauth-authorization-server` | RFC 8414 | Publishes OAuth endpoints, `S256` PKCE & scopes |
+| `GET /.well-known/openid-configuration` | OIDC Discovery | Discovery alias for broader client compatibility |
+| `GET /oauth/jwks` | RFC 7517 | RS256 public signing key set |
+| `POST /oauth/register` | RFC 7591 | Dynamic Client Registration (HTTPS / localhost redirect URIs only) |
+| `GET/POST /oauth/authorize` | OAuth 2.1 + PKCE | Sign in / sign up + CSRF-protected consent (`S256` required) |
+| `POST /oauth/token` | OAuth 2.1 + RFC 8707 | `authorization_code` + `refresh_token` rotation with replay protection |
+| `POST /oauth/revoke` | RFC 7009 | Revokes refresh token families or access token `jti` |
+
+Unauthenticated requests to `/mcp` return `401 Unauthorized` with:
+```http
+WWW-Authenticate: Bearer realm="grad-visa-mcp", resource_metadata="<BASE_URL>/.well-known/oauth-protected-resource", scope="mcp:read mcp:write"
+```
+
+## 3. Authentication Modes (Local vs. Production)
+
+| `AUTH_MODE` | Behavior | Best For |
+| --- | --- | --- |
+| `dev` | Uses `DEV_USER_ID` (default `dev-user`). Optional `X-Dev-User-Id` header only if `ALLOW_DEV_USER_HEADER=true`. | Local single-user testing |
+| `hybrid` | Validates `Authorization: Bearer <token>` if sent; otherwise falls back to `DEV_USER_ID`. | Staging |
+| `oauth` | Strictly requires a valid `Authorization: Bearer <token>` (built-in OAuth 2.1 JWT or external OIDC JWKS). | Production / public multi-user |
+
+## 4. Security & Privacy Compliance Checklist
+
+- **Passwordless Database Auth:** Azure Database for PostgreSQL (`grad_visa_mcp`) uses Microsoft Entra Managed Identity (`POSTGRES_AZURE_IAM_AUTH=true`) with least-privilege database ownership isolated from other apps.
+- **Persistent Signing Key:** RSA-2048 private key is stored exclusively in Azure Container App Secrets (`oauth-signing-key`), never committed to git.
+- **Password Security:** Salted `scrypt` hashing (`n=16384, r=8, p=1`), minimum 10-character passwords, constant-time comparisons.
+- **Security Headers & CORS:** HSTS, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store` on `/api/*` and `/oauth/token`, and `allow_credentials=false` whenever `CORS_ORIGINS="*"`.
+- **Rate Limiting:** Sliding-window per-IP limits on `/oauth/register`, `POST /oauth/authorize`, and `/oauth/token`.
+- **Human-in-the-Loop Safety:** `draft_approve` marks drafts ready without ever sending external emails silently.
+- **GDPR / CCPA Data Rights:**
+  - Export anytime: `GET /api/state/export` (or dashboard **Download JSON**).
+  - Erase workspace data: `DELETE /api/account/data` (or dashboard **Delete My Data**).
+  - Erase account & tokens: `DELETE /api/account`.
+- **Sensitive Identifiers:** Never store passport numbers, bank account numbers, or raw credentials in notes, drafts, or `file_ref`.
