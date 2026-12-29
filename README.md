@@ -1,6 +1,6 @@
 # Grad & Visa Remote MCP Server
 
-A globally accessible, multi-user **Streamable HTTP MCP Server** with an **interactive in-chat MCP App UI** (`ui://grad-visa/command-center.html`, MIME `text/html;profile=mcp-app`), **4 grouped batch tools** (eliminating repetitive approval popups), **Fall 2027 Quickstart Defaults**, **built-in OAuth 2.1 (PKCE `S256` + RFC 9728 + RFC 8414 + RFC 7591 DCR + RS256 JWKS)**, and strict per-user tenant isolation.
+A globally accessible, multi-user **Streamable HTTP MCP Server** with an **interactive in-chat MCP App UI** (`ui://grad-visa/command-center.html`, MIME `text/html;profile=mcp-app`), **5 grouped batch tools** (including live university, professor/lab, and seasonal intake scanning), **Undergraduate + Graduate onboarding with Undergrad Document Readiness**, **date-aware Fall / Winter / Spring / Summer intake calendars**, **built-in OAuth 2.1 (PKCE `S256` + RFC 9728 + RFC 8414 + RFC 7591 DCR + RS256 JWKS)**, and strict per-user tenant isolation.
 
 ## Live Public Deployment (Azure for Students)
 
@@ -12,24 +12,33 @@ A globally accessible, multi-user **Streamable HTTP MCP Server** with an **inter
 
 See [docs/OAUTH_AND_GEMINI_CONNECT.md](docs/OAUTH_AND_GEMINI_CONNECT.md) for connecting from Gemini Connectors (`+ Custom`).
 
-## 4 Grouped MCP Tools (Fewer Popups + Interactive UI)
+## 5 Grouped MCP Tools (Fewer Popups + Interactive UI + Live Discovery)
 
-All 4 tools point to `_meta.ui.resourceUri = "ui://grad-visa/command-center.html"` and return concise text summaries plus full `structuredContent.workspace` for instant inline rendering across 8 interactive tabs (**Overview**, **Universities**, **Email Drafts**, **Documents**, **Replies**, **Tasks**, **F-1 Visa Prep**, **History**):
+All 5 tools point to `_meta.ui.resourceUri = "ui://grad-visa/command-center.html"` and return concise text summaries plus full `structuredContent.workspace` for instant inline rendering across 9 interactive tabs (**Overview**, **Discover (Live Scan)**, **Universities**, **Email Drafts**, **Documents**, **Replies**, **Tasks**, **F-1 Visa Prep**, **History**):
 
 1. **`open_copilot_dashboard`** *(read-only, `aux_pane` + `global` entrypoints)* — opens the interactive Command Center hydrated in a single call.
-2. **`manage_applications`** *(batched)* — saves the Initial Setup profile (completed bachelor's degree, target U.S. Master's course, course type, and direct university-rep vs professor RA/TA/GA route with automatic eligibility guidance), optionally seeds/re-tailors quickstart defaults, adds/updates universities, updates split Admissions/Visa documents, and updates future tasks in **one single call**.
+2. **`manage_applications`** *(batched)* — saves the Initial Setup profile (**Graduate** or **Undergraduate**, prior education, target U.S. program, intake season, optional test scores, **Undergrad Document Readiness** 8-key checklist, and route selection), optionally seeds/re-tailors quickstart defaults, adds/updates universities, updates split Admissions/Visa documents, and updates future tasks in **one single call**.
 3. **`manage_communications`** *(batched)* — creates drafts, edits drafts (resetting approval), approves drafts via the human-in-the-loop gate (`sent: false`; never sends email externally), and logs incoming replies in **one single call**.
 4. **`practice_visa_interview`** *(batched)* — saves F-1 visa mock interview answers (with readiness score 1–5) and/or draws the next timed 30–45s practice question.
+5. **`discover_universities_and_faculty`** *(read-only, open-world)* — scans date-aware upcoming **Fall / Winter / Spring / Summer** intakes (`open_now`, `closing_soon`, `upcoming`, `closed`), live U.S. universities (OpenAlex → Hipolabs → curated offline fallback), and real faculty/labs via OpenAlex (with ORCID/OpenAlex links, recent papers, outreach hooks, and **zero fabricated email addresses**).
 
-## Initial Setup & Route Eligibility Onboarding
+## Initial Setup, Undergraduate Doc Readiness & Route Eligibility (v0.5.0)
 
-On first launch (`onboarding_required: true`), both the MCP tools (`open_copilot_dashboard` → `onboarding_questions`) and the UIs (`web/mcp_app.html` & `web/dashboard.html`) ask for:
-- **Completed bachelor's degree** (plus optional major, GPA, and research/work experience)
-- **Target U.S. Master's course & intake term** (e.g., `MS Data Science`, `MS Computer Science`, `MBA` — `Fall 2027`)
-- **Course type:** thesis/research track, coursework/professional track, or open/unsure
-- **Application route:** directly via university representative/portal, through professors for eligible **RA/TA/GA** assistantship roles, hybrid (both), or auto-recommend based on eligibility & course type
+On first launch (`onboarding_required: true`), both the MCP tools (`open_copilot_dashboard` → `onboarding_questions`) and the UIs (`web/mcp_app.html` & `web/dashboard.html`) support both **Graduate (Master's / PhD)** and **Undergraduate (Bachelor's)** pathways:
+- **Application level:** `graduate` or `undergraduate`
+- **Prior education:** Completed Bachelor's degree (graduate) or High School / +2 / A-Levels / IB (undergraduate), plus optional major, GPA/%, test scores (`SAT/ACT/GRE/IELTS/TOEFL/Duolingo`), and research/work experience
+- **Target U.S. program & intake season:** `auto`, `fall`, `spring`, `summer`, or `winter` (auto-computing the next open term from today's date when set to `auto`/blank)
+- **Application route:**
+  - *Undergraduate:* defaults to `common_app_direct` (**Common App / Direct University Portal**) with merit/need-based aid & honors scholarship guidance
+  - *Graduate:* direct university representative, through professors for eligible **RA/TA/GA** assistantship roles, hybrid (both), or auto-recommend based on course type
+- **Undergraduate Document Readiness Questionnaire (8 keys):** `high_school_transcripts`, `board_exam_certificate`, `english_proficiency`, `sat_act_status`, `personal_essay`, `counselor_teacher_lors`, `financial_support_docs`, and `valid_passport` (`ready` / `in_progress` / `missing` / `not_applicable`) — mapped directly into the Admissions checklist when tailoring quickstart defaults.
 
-Saving the profile computes the recommended route, lists eligible assistantship roles, and tailors quickstart schools, drafts, tasks, and F-1 visa Q&A templates accordingly.
+## Date-Aware Seasonal Intake & Live University/Faculty Discovery
+
+- **REST APIs:** `GET /api/seasons?application_level=undergraduate|graduate` and `POST /api/discover` power the standalone web dashboard's **Discover (Live Scan)** section.
+- **Seasonal Calendar:** Dynamically computes upcoming **Fall / Winter / Spring / Summer** priority & regular deadlines and days remaining relative to today's date (highlighting `open_now`, `closing_soon`, `upcoming`, `closed`).
+- **Live University Scanner:** Queries OpenAlex Institutions (with Hipolabs & curated offline fallback), attaches seasonal deadlines & funding signals, and offers **1-click `+ Add to My List`**.
+- **Live Professor / Lab Scanner:** Queries OpenAlex Works/Authors for real faculty at the target U.S. university, returning recent papers, citation counts, ORCID/OpenAlex links, concise outreach hooks, and a **`Draft Email`** shortcut with an official `.edu` verification reminder (never fabricates emails).
 
 ## Fall 2027 Quickstart Defaults
 
@@ -65,7 +74,7 @@ uvicorn app.main:app --reload --port 8080
 
 - **Resource Group:** `rg-gradvisa-student-northcentralus` (`northcentralus`)
 - **Container Apps Environment:** `gradvisa-env` (Consumption, scale-to-zero enabled)
-- **Container App:** `grad-visa-mcp` (`v0.4.0`, HTTPS-only external ingress, port `8080`, `AUTO_SEED_QUICKSTART=true`)
-- **Registry:** `ttstudentacr1d00.azurecr.io/grad-visa-mcp:v3` (`AcrPull` via `grad-visa-mcp-id`)
+- **Container App:** `grad-visa-mcp` (`v0.5.0`, HTTPS-only external ingress, port `8080`, `AUTO_SEED_QUICKSTART=true`)
+- **Registry:** `ttstudentacr1d00.azurecr.io/grad-visa-mcp:v4` (`AcrPull` via `grad-visa-mcp-id`)
 - **Database:** Dedicated `grad_visa_mcp` database on `tradetalk-student-pg-1d00.postgres.database.azure.com` owned exclusively by Entra Managed Identity `grad-visa-mcp-id`
 - **Secrets:** RSA-2048 signing key stored only in Azure Container App secret `oauth-signing-key`
