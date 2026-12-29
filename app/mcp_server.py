@@ -1,0 +1,189 @@
+"""Streamable HTTP MCP server handler (JSON-RPC 2.0) compatible with Gemini Connectors."""
+
+from __future__ import annotations
+
+import json
+import uuid
+from typing import Any
+
+from fastapi import APIRouter, Request, Response
+from fastapi.responses import JSONResponse, StreamingResponse
+from pydantic import ValidationError
+
+from app.config import get_settings
+from app.db import GradVisaStore
+from app.tools import TOOL_DEFINITIONS, dispatch_tool
+
+SUPPORTED_PROTOCOL_VERSION = "2025-03-26"
+
+router = APIRouter(tags=["mcp"])
+
+
+def _jsonrpc_result(req_id: Any, result: Any) -> dict[str, Any]:
+    return {"jsonrpc": "2.0", "id": req_id, "result": result}
+
+
+def _jsonrpc_error(req_id: Any, code: int, message: str, data: Any = None) -> dict[str, Any]:
+    err: dict[str, Any] = {"code": code, "message": message}
+    if data is not None:
+        err["data"] = data
+    return {"jsonrpc": "2.0", "id": req_id, "error": err}
+
+
+def handle_mcp_message(
+    store: GradVisaStore,
+    user_id: str,
+    message: dict[str, Any],
+) -> dict[str, Any] | None:
+    """Process one JSON-RPC 2.0 MCP message and return a response dict (or None for notifications)."""
+    if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
+        return _jsonrpc_error(None, -32600, "Invalid Request: expected JSON-RPC 2.0 object")
+
+    method = message.get("method")
+    req_id = message.get("id")
+    params = message.get("params") or {}
+
+    if not isinstance(method, str):
+        return _jsonrpc_error(req_id, -32600, "Invalid Request: missing method")
+
+    # Notifications have no id and receive no response body.
+    if method.startswith("notifications/") and req_id is None:
+        return None
+
+    settings = get_settings()
+
+    if method == "initialize":
+        client_version = params.get("protocolVersion") if isinstance(params, dict) else None
+        return _jsonrpc_result(
+            req_id,
+            {
+                "protocolVersion": client_version or SUPPORTED_PROTOCOL_VERSION,
+                "capabilities": {"tools": {"listChanged": False}},
+                "serverInfo": {
+                    "name": settings.app_name,
+                    "version": settings.app_version,
+                },
+            },
+        )
+
+    if method == "ping":
+        return _jsonrpc_result(req_id, {})
+
+    if method == "tools/list":
+        return _jsonrpc_result(req_id, {"tools": TOOL_DEFINITIONS})
+
+    if method == "tools/call":
+        if not isinstance(params, dict):
+            return _jsonrpc_error(req_id, -32602, "Invalid params for tools/call")
+        tool_name = params.get("name")
+        arguments = params.get("arguments") or {}
+        if not isinstance(tool_name, str) or not isinstance(arguments, dict):
+            return _jsonrpc_error(req_id, -32602, "Expected string 'name' and object 'arguments'")
+        try:
+            output = dispatch_tool(store, user_id, tool_name, arguments)
+            return _jsonrpc_result(
+                req_id,
+                {
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": json.dumps(output, indent=2, ensure_ascii=False),
+                        }
+                    ],
+                    "structuredContent": output,
+                    "isError": False,
+                },
+            )
+        except ValidationError as exc:
+            return _jsonrpc_result(
+                req_id,
+                {
+                    "content": [{"type": "text", "text": f"Validation error: {exc}"}],
+                    "isError": True,
+                },
+            )
+        except KeyError as exc:
+            return _jsonrpc_result(
+                req_id,
+                {
+                    "content": [{"type": "text", "text": f"Not found: {exc}"}],
+                    "isError": True,
+                },
+            )
+        except ValueError as exc:
+            return _jsonrpc_error(req_id, -32601, str(exc))
+        except Exception as exc:
+            return _jsonrpc_result(
+                req_id,
+                {
+                    "content": [{"type": "text", "text": f"Tool execution failed: {exc}"}],
+                    "isError": True,
+                },
+            )
+
+    return _jsonrpc_error(req_id, -32601, f"Method not found: {method}")
+
+
+@router.post("/mcp")
+async def mcp_post(request: Request) -> Response:
+    """Streamable HTTP MCP endpoint supporting single and batch JSON-RPC requests."""
+    store: GradVisaStore = request.app.state.store
+    user_id: str = request.state.user_id
+
+    try:
+        payload = await request.json()
+    except Exception:
+        return JSONResponse(
+            status_code=400,
+            content=_jsonrpc_error(None, -32700, "Parse error: invalid JSON body"),
+        )
+
+    session_id = request.headers.get("mcp-session-id") or uuid.uuid4().hex
+    headers = {"Mcp-Session-Id": session_id}
+
+    if isinstance(payload, list):
+        responses = []
+        for item in payload:
+            res = handle_mcp_message(store, user_id, item)
+            if res is not None:
+                responses.append(res)
+        if not responses:
+            return Response(status_code=202, headers=headers)
+        body: Any = responses
+    else:
+        res = handle_mcp_message(store, user_id, payload)
+        if res is None:
+            return Response(status_code=202, headers=headers)
+        body = res
+
+    accept = request.headers.get("accept", "")
+    if "text/event-stream" in accept and "application/json" not in accept:
+        async def _sse():
+            yield f"event: message\ndata: {json.dumps(body, ensure_ascii=False)}\n\n"
+
+        return StreamingResponse(_sse(), media_type="text/event-stream", headers=headers)
+
+    return JSONResponse(content=body, headers=headers)
+
+
+@router.get("/mcp")
+async def mcp_get(request: Request) -> JSONResponse:
+    """Return MCP endpoint metadata for quick connectivity checks."""
+    settings = get_settings()
+    return JSONResponse(
+        content={
+            "server": settings.app_name,
+            "version": settings.app_version,
+            "transport": "streamable-http",
+            "endpoint": "/mcp",
+            "protocolVersion": SUPPORTED_PROTOCOL_VERSION,
+            "toolCount": len(TOOL_DEFINITIONS),
+            "tenantUserId": request.state.user_id,
+        }
+    )
+
+
+@router.delete("/mcp")
+async def mcp_delete() -> Response:
+    """Acknowledge Streamable HTTP session termination."""
+    return Response(status_code=204)

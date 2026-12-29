@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "grad-visa-mcp"
+version = "0.1.0"
+description = "Multi-user Remote Streamable HTTP MCP Server for Graduate Admissions & F-1 Visa Preparation"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115.0,<1.0.0",
+    "uvicorn[standard]>=0.30.0,<1.0.0",
+    "pydantic>=2.7.0,<3.0.0",
+]
+
+[project.optional-dependencies]
+postgres = ["psycopg[binary]>=3.2.0,<4.0.0"]
+auth = ["PyJWT[crypto]>=2.9.0,<3.0.0"]
+dev = ["httpx>=0.27.0,<1.0.0", "pytest>=8.0.0,<9.0.0"]
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

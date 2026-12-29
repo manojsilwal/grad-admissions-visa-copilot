@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Grad &amp; Visa Copilot Dashboard</title>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --surface: #ffffff;
+      --text: #17212b;
+      --muted: #5d6b7a;
+      --border: #dde3ec;
+      --accent: #1d4ed8;
+      --ok: #15803d;
+      --warn: #b45309;
+      --bad: #b91c1c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    header h1 { margin: 0; font-size: 1.15rem; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    input[type="text"], input[type="password"] {
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.85rem;
+      min-width: 180px;
+    }
+    button, .file-btn {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-size: 0.85rem;
+      cursor: pointer;
+      display: inline-block;
+    }
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    input[type="file"] { display: none; }
+    main { max-width: 1200px; margin: 0 auto; padding: 20px 24px 48px; }
+    .status-line { color: var(--muted); font-size: 0.85rem; margin-bottom: 14px; }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .kpi .label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi .val { font-size: 1.5rem; font-weight: 700; margin-top: 4px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      gap: 16px;
+    }
+    section.card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      overflow-x: auto;
+    }
+    section.card h2 { margin: 0 0 10px; font-size: 1rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td {
+      text-align: left;
+      padding: 7px 8px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th { color: var(--muted); font-weight: 600; }
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      background: #e8eef7;
+      color: #1e3a8a;
+    }
+    .pill.approved, .pill.ready, .pill.done, .pill.positive { background: #dcfce7; color: var(--ok); }
+    .pill.draft, .pill.in_progress, .pill.action_required { background: #fef3c7; color: var(--warn); }
+    .pill.missing, .pill.blocked, .pill.negative { background: #fee2e2; color: var(--bad); }
+    .empty { color: var(--muted); font-size: 0.85rem; margin: 6px 0; }
+    .full { grid-column: 1 / -1; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Grad &amp; Visa Copilot Dashboard</h1>
+    </div>
+    <div class="controls">
+      <input type="password" id="bearerToken" placeholder="Optional Bearer token" />
+      <button type="button" id="loadApiBtn">Refresh from /api/state/export</button>
+      <label class="file-btn btn-secondary" for="snapshotFile">Load JSON Snapshot</label>
+      <input type="file" id="snapshotFile" accept="application/json,.json" />
+      <button type="button" class="btn-secondary" id="downloadBtn">Download JSON</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="status-line" id="statusLine">Load live data from <code>/api/state/export</code> or open a local JSON snapshot backup.</div>
+    <div class="kpis" id="kpiRow"></div>
+
+    <div class="grid">
+      <section class="card full">
+        <h2>Target Universities</h2>
+        <div id="universitiesBox"><p class="empty">No data loaded.</p></div>
+      </section>
+
+      <section class="card">
+        <h2>Email Drafts (Approval Gate)</h2>
+        <div id="draftsBox"><p class="empty">No data loaded.</p></div>
+      </section>
+
+      <section class="card">
+        <h2>Documents (Admissions &amp; Visa)</h2>
+        <div id="docsBox"><p class="empty">No data loaded.</p></div>
+      </section>
+
+      <section class="card">
+        <h2>Incoming Replies</h2>
+        <div id="repliesBox"><p class="empty">No data loaded.</p></div>
+      </section>
+
+      <section class="card">
+        <h2>Future Tasks</h2>
+        <div id="tasksBox"><p class="empty">No data loaded.</p></div>
+      </section>
+
+      <section class="card">
+        <h2>F-1 Visa Mock Q&amp;A</h2>
+        <div id="visaBox"><p class="empty">No data loaded.</p></div>
+      </section>
+
+      <section class="card">
+        <h2>Activity History</h2>
+        <div id="historyBox"><p class="empty">No data loaded.</p></div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    let currentSnapshot = null;
+
+    function esc(value) {
+      return String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    function pill(value) {
+      const safe = esc(value || "unknown");
+      return `<span class="pill ${safe}">${safe}</span>`;
+    }
+
+    function renderTable(headers, rows) {
+      if (!rows.length) return `<p class="empty">None recorded yet.</p>`;
+      const thead = `<tr>${headers.map(h => `<th>${esc(h)}</th>`).join("")}</tr>`;
+      const tbody = rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join("")}</tr>`).join("");
+      return `<table><thead>${thead}</thead><tbody>${tbody}</tbody></table>`;
+    }
+
+    function renderSnapshot(snapshot) {
+      currentSnapshot = snapshot;
+      const t = snapshot.tables || {};
+      const unis = t.universities || [];
+      const drafts = t.email_drafts || [];
+      const docs = t.documents || [];
+      const replies = t.incoming_replies || [];
+      const tasks = t.future_tasks || [];
+      const visa = t.visa_qa_sessions || [];
+      const history = (t.activity_history || []).slice().sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""));
+
+      const awaiting = drafts.filter(d => d.status === "draft").length;
+      const openTasks = tasks.filter(x => x.status !== "done").length;
+      const avgScore = visa.length
+        ? (visa.reduce((acc, s) => acc + Number(s.readiness_score || 0), 0) / visa.length).toFixed(1)
+        : "—";
+
+      document.getElementById("kpiRow").innerHTML = [
+        ["Universities", unis.length],
+        ["Drafts Awaiting Approval", awaiting],
+        ["Documents Tracked", docs.length],
+        ["Replies Logged", replies.length],
+        ["Open Tasks", openTasks],
+        ["Visa Avg Readiness", avgScore === "—" ? avgScore : `${avgScore}/5`]
+      ].map(([label, val]) => `<div class="kpi"><div class="label">${esc(label)}</div><div class="val">${esc(val)}</div></div>`).join("");
+
+      document.getElementById("universitiesBox").innerHTML = renderTable(
+        ["University", "Program", "Phase", "Status", "Priority Deadline", "Funding Signal"],
+        unis.map(u => [esc(u.name), esc(u.program), pill(u.phase), esc(u.status), esc(u.priority_deadline || "—"), esc(u.funding_signal || "—")])
+      );
+
+      document.getElementById("draftsBox").innerHTML = renderTable(
+        ["Recipient", "Subject", "Status", "Updated"],
+        drafts.map(d => [esc(d.recipient_name), esc(d.subject), pill(d.status), esc((d.updated_at || "").slice(0, 10))])
+      );
+
+      document.getElementById("docsBox").innerHTML = renderTable(
+        ["Document", "Bucket", "Status"],
+        docs.map(d => [esc(d.title), esc(d.bucket), pill(d.status)])
+      );
+
+      document.getElementById("repliesBox").innerHTML = renderTable(
+        ["Sender", "Sentiment", "Summary", "Next Step"],
+        replies.map(r => [esc(r.sender_name), pill(r.sentiment), esc(r.summary), esc(r.next_step || "—")])
+      );
+
+      document.getElementById("tasksBox").innerHTML = renderTable(
+        ["Task", "Phase", "Priority", "Due", "Status"],
+        tasks.map(x => [esc(x.title), esc(x.phase), esc(x.priority), esc(x.due_date || "—"), pill(x.status)])
+      );
+
+      document.getElementById("visaBox").innerHTML = renderTable(
+        ["Category", "Question", "Score"],
+        visa.map(v => [esc(v.category), esc(v.question), `${esc(v.readiness_score)}/5`])
+      );
+
+      document.getElementById("historyBox").innerHTML = renderTable(
+        ["Time", "Entity", "Summary"],
+        history.slice(0, 15).map(h => [esc((h.created_at || "").replace("T", " ").slice(0, 16)), esc(h.entity_type), esc(h.summary)])
+      );
+
+      document.getElementById("statusLine").textContent =
+        `Tenant: ${snapshot.user_id || "local"} | Exported: ${snapshot.exported_at || "snapshot"} | Total events: ${history.length}`;
+    }
+
+    async function loadFromApi() {
+      const token = document.getElementById("bearerToken").value.trim();
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      document.getElementById("statusLine").textContent = "Fetching /api/state/export...";
+      try {
+        const res = await fetch("/api/state/export", { headers });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        renderSnapshot(data);
+      } catch (err) {
+        document.getElementById("statusLine").textContent = `Could not load from API (${err.message}). You can still open a local JSON snapshot.`;
+      }
+    }
+
+    document.getElementById("loadApiBtn").addEventListener("click", loadFromApi);
+    document.getElementById("snapshotFile").addEventListener("change", (ev) => {
+      const file = ev.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          renderSnapshot(JSON.parse(reader.result));
+        } catch (err) {
+          document.getElementById("statusLine").textContent = `Invalid JSON file: ${err.message}`;
+        }
+      };
+      reader.readAsText(file);
+    });
+    document.getElementById("downloadBtn").addEventListener("click", () => {
+      if (!currentSnapshot) return;
+      const blob = new Blob([JSON.stringify(currentSnapshot, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "grad-visa-snapshot.json";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    if (window.location.protocol.startsWith("http")) {
+      loadFromApi();
+    }
+  </script>
+</body>
+</html>
