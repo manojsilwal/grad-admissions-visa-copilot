@@ -7,6 +7,7 @@ from typing import Any
 
 from app.db import GradVisaStore
 from app.models import (
+    DiscoverArgs,
     DocumentUpdate,
     DraftApprove,
     DraftCreate,
@@ -24,30 +25,69 @@ from app.models import (
 MCP_APP_URI = "ui://grad-visa/command-center.html"
 MCP_APP_MIME = "text/html;profile=mcp-app"
 
+UNDERGRAD_DOC_QUESTIONS: list[dict[str, str]] = [
+    {
+        "key": "high_school_transcripts",
+        "question": "Do you have official High School transcripts (Grades 9–12 / 9–11) ready (ready / in_progress / missing / not_applicable)?",
+    },
+    {
+        "key": "board_exam_certificate",
+        "question": "Do you have your +2 / Board Exam Certificate (NEB / A-Levels / IB / CBSE) or predicted grades ready?",
+    },
+    {
+        "key": "english_proficiency",
+        "question": "Have you completed an English proficiency test (IELTS / TOEFL / Duolingo) or scheduled score sends?",
+    },
+    {
+        "key": "sat_act_status",
+        "question": "What is your SAT / ACT score status (ready / in_progress / missing / not_applicable for test-optional)?",
+    },
+    {
+        "key": "personal_essay",
+        "question": "Is your Common App Personal Essay (and supplemental essays) ready or in progress?",
+    },
+    {
+        "key": "counselor_teacher_lors",
+        "question": "Are your School Counselor report and 2 Teacher Letters of Recommendation lined up?",
+    },
+    {
+        "key": "financial_support_docs",
+        "question": "Are your family bank/sponsor financial support letters ready for I-20 / visa review?",
+    },
+    {
+        "key": "valid_passport",
+        "question": "Do you have a valid passport with at least 6+ months validity past your intended U.S. entry date?",
+    },
+]
+
 ONBOARDING_QUESTIONS: list[dict[str, str]] = [
     {
-        "field": "bachelor_degree",
-        "question": "What bachelor's degree have you completed (plus major/GPA if you'd like to share)?",
+        "field": "application_level",
+        "question": "Are you applying for an Undergraduate (Bachelor's) program or a Graduate (Master's / PhD) program in the U.S.?",
     },
     {
-        "field": "target_us_master_program",
-        "question": "Which Master's course/program and intake term do you want to apply for in the USA (e.g., MS Computer Science, MS Data Science, MBA — Fall 2027)?",
+        "field": "prior_education",
+        "question": "What prior education have you completed or are finishing (High School / +2 / A-Levels / IB for undergrad, or Bachelor's degree + major/GPA/test scores for grad)?",
     },
     {
-        "field": "course_type",
-        "question": "Are you targeting a thesis/research track, a coursework/professional track, or are you open to both?",
+        "field": "target_us_program",
+        "question": "Which U.S. program and intake season do you want to target (e.g., B.S. Computer Science or MS Computer Science; intake_season: fall, spring, summer, winter, or auto based on today's date)?",
     },
     {
         "field": "application_route",
-        "question": "Would you like to apply directly through university representatives/portals, reach out to professors for eligible RA/TA/GA assistantship roles, use a hybrid approach, or let the copilot recommend based on your eligibility and course type?",
+        "question": "For Undergraduate, we recommend Common App / direct university portal (`common_app_direct`). For Graduate, are you targeting thesis/research (`professor_ra_ta_ga`), coursework/professional (`direct_university_rep`), hybrid (`hybrid_both`), or `auto_recommend`?",
+    },
+    {
+        "field": "undergrad_doc_readiness",
+        "question": "If applying as an Undergraduate, share your readiness status (ready / in_progress / missing / not_applicable) for each item in undergrad_doc_questions (transcripts, board exam cert, English test, SAT/ACT, Common App essay, counselor/teacher LORs, financial letters, valid passport).",
     },
 ]
 
 VISA_QUESTION_BANK: dict[str, list[dict[str, str]]] = {
     "program_fit": [
         {
-            "question": "Why did you choose this specific university and graduate program?",
-            "coaching_tip": "Name one concrete lab, course sequence, or faculty area and tie it to your undergrad/work background in 30-45 seconds.",
+            "question": "Why did you choose this specific university and program?",
+            "coaching_tip": "Name one concrete lab, course sequence, or faculty area and tie it to your prior education/work background in 30-45 seconds.",
         },
         {
             "question": "Why are you pursuing this degree now instead of continuing to work?",
@@ -80,7 +120,7 @@ VISA_QUESTION_BANK: dict[str, list[dict[str, str]]] = {
     ],
     "academic_history": [
         {
-            "question": "Can you briefly summarize your undergraduate background and how it connects to this degree?",
+            "question": "Can you briefly summarize your academic background and how it connects to this degree?",
             "coaching_tip": "Highlight 1-2 relevant projects, coursework, or research experiences in plain language.",
         },
         {
@@ -121,11 +161,11 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         "name": "open_copilot_dashboard",
         "title": "Open Grad & Visa Command Center",
         "description": (
-            "Open the interactive Grad & Visa Command Center UI inline in chat with all 8 tabs "
-            "hydrated in a single read-only call. On initial setup (when onboarding_required is true), "
-            "returns onboarding_questions so the assistant asks the user for their completed bachelor's "
-            "degree, target U.S. Master's course, course type (research vs coursework), and whether to "
-            "apply directly with university representatives or through professors for eligible RA/TA/GA roles."
+            "Open the interactive Grad & Visa Command Center UI inline in chat with all tabs "
+            "(including Discover Live Scan) hydrated in a single read-only call. On initial setup "
+            "(when onboarding_required is true), returns onboarding_questions and undergrad_doc_questions "
+            "so the assistant asks for Undergraduate vs Graduate level, prior education, target U.S. program, "
+            "intake season, application route, and undergraduate document readiness when applicable."
         ),
         "inputSchema": OpenCopilotDashboardArgs.model_json_schema(),
         "annotations": {
@@ -140,11 +180,12 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         "name": "manage_applications",
         "title": "Manage Applications (Batched)",
         "description": (
-            "Batch-update your graduate application workspace in ONE single call: save the initial setup "
-            "student profile (completed bachelor's degree, target U.S. Master's course, course type, and "
-            "direct university-rep vs professor RA/TA/GA route with automatic eligibility guidance), "
-            "optionally seed/re-tailor Fall 2027 quickstart defaults, add/update universities, update "
-            "Admissions/Visa documents, and add/update future tasks."
+            "Batch-update your Undergraduate or Graduate application workspace in ONE single call: "
+            "save the student profile (application_level, prior_education / bachelor_degree, "
+            "target_us_program / target_us_master_program, intake_season, test_scores_summary, "
+            "course_type, application_route, and undergrad_doc_readiness with automatic route guidance), "
+            "optionally seed/re-tailor date-aware quickstart defaults, add/update universities, "
+            "update Admissions/Visa documents, and add/update future tasks."
         ),
         "inputSchema": ManageApplicationsArgs.model_json_schema(),
         "annotations": {
@@ -190,6 +231,25 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         },
         "_meta": _ui_meta(),
     },
+    {
+        "name": "discover_universities_and_faculty",
+        "title": "Discover Universities & Faculty (Live Scan)",
+        "description": (
+            "Live-scan upcoming U.S. intake seasons (Fall, Winter, Spring, Summer based on today's date), "
+            "search real U.S. universities via OpenAlex/Hipolabs (with curated offline fallback), and "
+            "discover real faculty/labs publishing on a research topic via OpenAlex (with ORCID, recent "
+            "papers, outreach hook, and zero fabricated email addresses). Always opens the Discover tab "
+            "in the interactive Command Center UI."
+        ),
+        "inputSchema": DiscoverArgs.model_json_schema(),
+        "annotations": {
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": True,
+        },
+        "_meta": _ui_meta(),
+    },
 ]
 
 GROUPED_TOOL_NAMES = {t["name"] for t in TOOL_DEFINITIONS}
@@ -229,21 +289,28 @@ def summarize_tool_output(name: str, output: Any) -> str | None:
                 f"and save them with manage_applications(profile=..., force_reset_quickstart=true): {qs}"
             )
         prof = output.get("student_profile") or {}
-        if prof.get("target_us_master_program"):
+        prior = prof.get("prior_education") or prof.get("bachelor_degree")
+        target = prof.get("target_us_program") or prof.get("target_us_master_program")
+        if target:
+            level = prof.get("application_level", "graduate")
             return (
-                f"{base_msg} Profile: {prof.get('bachelor_degree')} -> {prof.get('target_us_master_program')} "
+                f"{base_msg} Profile ({level}): {prior} -> {target} "
                 f"({prof.get('target_term')}), route: {prof.get('application_route')}."
             )
         return base_msg
     if name == "manage_applications":
         parts = []
         prof = output.get("student_profile")
-        if isinstance(prof, dict) and prof.get("target_us_master_program"):
+        if isinstance(prof, dict) and (prof.get("target_us_program") or prof.get("target_us_master_program")):
+            prior = prof.get("prior_education") or prof.get("bachelor_degree")
+            target = prof.get("target_us_program") or prof.get("target_us_master_program")
+            level = prof.get("application_level", "graduate")
             roles = ", ".join(prof.get("eligible_roles") or [])
             parts.append(
-                f"saved profile ({prof.get('bachelor_degree')} -> {prof.get('target_us_master_program')}, "
+                f"saved {level} profile ({prior} -> {target}, "
+                f"term={prof.get('target_term')}, intake_season={prof.get('intake_season', 'auto')}, "
                 f"route={prof.get('application_route')}, recommended={prof.get('recommended_route')}, "
-                f"eligible roles: {roles})"
+                f"eligible options: {roles})"
             )
         qs = output.get("quickstart")
         if isinstance(qs, dict):
@@ -274,6 +341,23 @@ def summarize_tool_output(name: str, output: Any) -> str | None:
         if isinstance(nq, dict) and nq.get("question"):
             parts.append(f"next question ({nq.get('category')}): \"{nq.get('question')}\"")
         return "F-1 Visa Prep: " + (", ".join(parts) if parts else "ready") + "."
+    if name == "discover_universities_and_faculty":
+        sources = output.get("sources") or {}
+        unis = output.get("universities_found") or []
+        profs = output.get("professors_found") or []
+        seasons = output.get("seasons") or []
+        parts = [f"today={output.get('today', '')}"]
+        if output.get("recommended_next_term"):
+            parts.append(f"next term: {output.get('recommended_next_term')}")
+        if seasons:
+            parts.append(f"{len(seasons)} intake window(s)")
+        if unis or "universities" in sources:
+            src_u = sources.get("universities", "unknown")
+            parts.append(f"{len(unis)} university match(es) [{src_u}]")
+        if profs or "professors" in sources:
+            src_p = sources.get("professors", "unknown")
+            parts.append(f"{len(profs)} faculty match(es) [{src_p}]")
+        return "Discovery Live Scan: " + ", ".join(parts) + "."
     return None
 
 
@@ -288,7 +372,7 @@ def dispatch_tool(
     """Execute one grouped MCP tool (or legacy tool name for backward compatibility)."""
     args = arguments or {}
 
-    # --- 4 Grouped High-Level Tools ---
+    # --- 5 Grouped High-Level Tools ---
     if name == "open_copilot_dashboard":
         parsed = OpenCopilotDashboardArgs.model_validate(args)
         qs_info: dict[str, Any] | None = None
@@ -304,6 +388,7 @@ def dispatch_tool(
         }
         if workspace["onboarding_required"]:
             out["onboarding_questions"] = ONBOARDING_QUESTIONS
+            out["undergrad_doc_questions"] = UNDERGRAD_DOC_QUESTIONS
         if qs_info is not None:
             out["quickstart"] = {"seeded": qs_info.get("seeded", False)}
         return out
@@ -375,6 +460,60 @@ def dispatch_tool(
             "ui_tab": "visa",
             "saved_answers": saved,
             "next_question": next_q,
+            "workspace": store.get_workspace_state(user_id),
+        }
+
+    if name == "discover_universities_and_faculty":
+        from app.discovery import (
+            compute_upcoming_seasons,
+            scan_professors,
+            scan_universities,
+        )
+
+        parsed_disc = DiscoverArgs.model_validate(args)
+        seasons_res = compute_upcoming_seasons(application_level=parsed_disc.application_level)
+        sources: dict[str, Any] = {"seasons": "computed_utc"}
+        universities_found: list[dict[str, Any]] = []
+        professors_found: list[dict[str, Any]] = []
+
+        if parsed_disc.mode in {"all", "universities"}:
+            uni_res = scan_universities(
+                query=parsed_disc.query,
+                major=parsed_disc.major_or_topic,
+                application_level=parsed_disc.application_level,
+                season=parsed_disc.season,
+                state=parsed_disc.state,
+                limit=parsed_disc.limit,
+            )
+            universities_found = list(uni_res.get("universities") or [])
+            sources["universities"] = uni_res.get("source", "unknown")
+
+        if parsed_disc.mode in {"all", "professors"}:
+            uni_for_prof = parsed_disc.university_for_professors.strip()
+            if uni_for_prof:
+                prof_topic = parsed_disc.major_or_topic.strip() or parsed_disc.query.strip()
+                prof_res = scan_professors(
+                    university=uni_for_prof,
+                    topic=prof_topic,
+                    limit=parsed_disc.limit,
+                )
+                professors_found = list(prof_res.get("professors") or [])
+                sources["professors"] = prof_res.get("source", "unknown")
+                if prof_res.get("note"):
+                    sources["professors_note"] = prof_res["note"]
+            elif parsed_disc.mode == "professors":
+                sources["professors"] = "skipped"
+                sources["professors_note"] = "Provide university_for_professors to scan faculty and labs."
+
+        return {
+            "ui_tab": "discover",
+            "today": seasons_res.get("today"),
+            "application_level": parsed_disc.application_level,
+            "recommended_next_term": seasons_res.get("recommended_next_term"),
+            "seasons": list(seasons_res.get("seasons") or []),
+            "universities_found": universities_found,
+            "professors_found": professors_found,
+            "sources": sources,
             "workspace": store.get_workspace_state(user_id),
         }
 

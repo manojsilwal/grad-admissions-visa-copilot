@@ -295,7 +295,7 @@ class TestGradVisaMCPStore(unittest.TestCase):
         assert list_res is not None
         names = [t["name"] for t in list_res["result"]["tools"]]
         self.assertEqual(len(names), len(TOOL_DEFINITIONS))
-        self.assertEqual(len(names), 4)
+        self.assertEqual(len(names), 5)
         self.assertEqual(
             names,
             [
@@ -303,6 +303,7 @@ class TestGradVisaMCPStore(unittest.TestCase):
                 "manage_applications",
                 "manage_communications",
                 "practice_visa_interview",
+                "discover_universities_and_faculty",
             ],
         )
 

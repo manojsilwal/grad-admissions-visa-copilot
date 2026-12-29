@@ -4,8 +4,12 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
+ApplicationLevel = Literal["undergraduate", "graduate"]
+SeasonName = Literal["fall", "spring", "summer", "winter"]
+IntakeSeason = Literal["auto", "fall", "spring", "summer", "winter"]
+UndergradDocStatus = Literal["ready", "in_progress", "missing", "not_applicable"]
 UniversityPhase = Literal["prep", "outreach", "replies", "visa", "decision"]
 DraftStatus = Literal["draft", "approved", "sent", "archived"]
 DocumentBucket = Literal["admissions", "visa"]
@@ -13,25 +17,74 @@ DocumentStatus = Literal["missing", "in_progress", "ready", "submitted"]
 TaskStatus = Literal["open", "in_progress", "done", "blocked"]
 TaskPriority = Literal["low", "medium", "high"]
 VisaCategory = Literal["program_fit", "funding", "home_ties", "academic_history", "general"]
-CourseType = Literal["thesis_research", "coursework_professional", "either_unsure"]
+CourseType = Literal["thesis_research", "coursework_professional", "undergrad_major", "either_unsure"]
 ApplicationRoute = Literal[
     "direct_university_rep",
     "professor_ra_ta_ga",
     "hybrid_both",
+    "common_app_direct",
     "auto_recommend",
 ]
 
+UNDERGRAD_DOC_KEYS: tuple[str, ...] = (
+    "high_school_transcripts",
+    "board_exam_certificate",
+    "english_proficiency",
+    "sat_act_status",
+    "personal_essay",
+    "counselor_teacher_lors",
+    "financial_support_docs",
+    "valid_passport",
+)
+
 
 class StudentProfileUpsert(BaseModel):
-    bachelor_degree: str = Field(..., min_length=2, max_length=200)
+    application_level: ApplicationLevel = "graduate"
+    bachelor_degree: str = Field(default="", max_length=200)
+    prior_education: str = Field(default="", max_length=200)
     bachelor_major: str = Field(default="", max_length=150)
     gpa_or_percentage: str = Field(default="", max_length=80)
+    test_scores_summary: str = Field(default="", max_length=300)
     research_or_work_experience: str = Field(default="", max_length=1000)
-    target_us_master_program: str = Field(..., min_length=2, max_length=200)
-    target_term: str = Field(default="Fall 2027", max_length=60)
+    target_us_master_program: str = Field(default="", max_length=200)
+    target_us_program: str = Field(default="", max_length=200)
+    target_term: str = Field(default="", max_length=60)
+    intake_season: IntakeSeason = "auto"
     course_type: CourseType = "either_unsure"
     application_route: ApplicationRoute = "auto_recommend"
+    undergrad_doc_readiness: dict[str, UndergradDocStatus] = Field(default_factory=dict)
     notes: str = Field(default="", max_length=1000)
+
+    @model_validator(mode="after")
+    def sync_backwards_compatible_fields(self) -> StudentProfileUpsert:
+        self.bachelor_degree = self.bachelor_degree.strip()
+        self.prior_education = self.prior_education.strip()
+        self.target_us_master_program = self.target_us_master_program.strip()
+        self.target_us_program = self.target_us_program.strip()
+        self.target_term = self.target_term.strip()
+        self.test_scores_summary = self.test_scores_summary.strip()
+
+        if self.prior_education and not self.bachelor_degree:
+            self.bachelor_degree = self.prior_education
+        elif self.bachelor_degree and not self.prior_education:
+            self.prior_education = self.bachelor_degree
+
+        if not self.prior_education or len(self.prior_education) < 2:
+            raise ValueError(
+                "At least one of 'prior_education' or 'bachelor_degree' is required (minimum 2 characters)."
+            )
+
+        if self.target_us_program and not self.target_us_master_program:
+            self.target_us_master_program = self.target_us_program
+        elif self.target_us_master_program and not self.target_us_program:
+            self.target_us_program = self.target_us_master_program
+
+        if not self.target_us_program or len(self.target_us_program) < 2:
+            raise ValueError(
+                "At least one of 'target_us_program' or 'target_us_master_program' is required (minimum 2 characters)."
+            )
+
+        return self
 
 
 class UniversityUpsert(BaseModel):
@@ -126,6 +179,7 @@ UiTab = Literal[
     "replies",
     "tasks",
     "visa",
+    "discover",
     "history",
 ]
 
@@ -160,3 +214,14 @@ class PracticeVisaInterviewArgs(BaseModel):
     draw_next_question: bool = True
     category: VisaCategory | None = None
     seed: int | None = None
+
+
+class DiscoverArgs(BaseModel):
+    mode: Literal["all", "seasons", "universities", "professors"] = "all"
+    application_level: ApplicationLevel = "graduate"
+    query: str = Field(default="", max_length=200)
+    major_or_topic: str = Field(default="", max_length=200)
+    university_for_professors: str = Field(default="", max_length=200)
+    season: SeasonName | None = None
+    state: str = Field(default="", max_length=80)
+    limit: int = Field(default=6, ge=1, le=20)
