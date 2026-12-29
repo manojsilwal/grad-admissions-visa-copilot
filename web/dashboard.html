@@ -3,15 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Grad &amp; Visa Copilot Dashboard</title>
+  <title>Grad &amp; Visa Copilot Dashboard (v0.5.0)</title>
   <style>
     :root {
       --bg: #f6f8fb;
       --surface: #ffffff;
+      --surface-alt: #f1f5f9;
       --text: #17212b;
       --muted: #5d6b7a;
       --border: #dde3ec;
       --accent: #1d4ed8;
+      --accent-bg: #eff6ff;
       --ok: #15803d;
       --warn: #b45309;
       --bad: #b91c1c;
@@ -36,13 +38,16 @@
     }
     header h1 { margin: 0; font-size: 1.15rem; }
     .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    input[type="text"], input[type="password"] {
+    input[type="text"], input[type="password"], select {
       padding: 7px 10px;
       border: 1px solid var(--border);
       border-radius: 6px;
       font-size: 0.85rem;
-      min-width: 170px;
+      background: var(--surface);
+      color: var(--text);
+      font-family: inherit;
     }
+    input[type="text"], input[type="password"] { min-width: 160px; }
     button, .file-btn {
       background: var(--accent);
       color: #fff;
@@ -52,11 +57,17 @@
       font-size: 0.85rem;
       cursor: pointer;
       display: inline-block;
+      font-family: inherit;
     }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
     .btn-secondary {
       background: var(--surface);
       color: var(--text);
       border: 1px solid var(--border);
+    }
+    .btn-ok {
+      background: var(--ok);
+      color: #fff;
     }
     .btn-danger {
       background: var(--surface);
@@ -79,7 +90,7 @@
       font-size: 0.85rem;
     }
     .connect-bar code {
-      background: #f1f5f9;
+      background: var(--surface-alt);
       padding: 3px 7px;
       border-radius: 5px;
       word-break: break-all;
@@ -112,6 +123,77 @@
       overflow-x: auto;
     }
     section.card h2 { margin: 0 0 10px; font-size: 1rem; }
+    section.card h3 { margin: 12px 0 8px; font-size: 0.92rem; }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .sub-box {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      background: var(--bg);
+      margin: 10px 0;
+    }
+    .doc-readiness-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .doc-readiness-item {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 9px;
+      background: var(--surface);
+    }
+    .doc-readiness-item label {
+      display: block;
+      font-size: 0.76rem;
+      color: var(--muted);
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .doc-readiness-item select { width: 100%; }
+    .season-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 10px;
+      margin-top: 8px;
+    }
+    .season-card, .result-card {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      background: var(--bg);
+      font-size: 0.85rem;
+    }
+    .result-list { display: grid; gap: 10px; margin-top: 10px; }
+    .card-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .muted { color: var(--muted); font-size: 0.8rem; }
+    .paper-list { margin: 6px 0 0; padding-left: 18px; font-size: 0.8rem; }
+    .paper-list li { margin-bottom: 3px; }
+    .ext-link { color: var(--accent); text-decoration: none; font-weight: 600; }
+    .ext-link:hover { text-decoration: underline; }
+    .note-box {
+      margin-top: 6px;
+      padding: 6px 9px;
+      border-radius: 6px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .badge-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0; }
     table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
     th, td {
       text-align: left;
@@ -128,10 +210,13 @@
       font-weight: 600;
       background: #e8eef7;
       color: #1e3a8a;
+      white-space: nowrap;
     }
-    .pill.approved, .pill.ready, .pill.done, .pill.positive { background: #dcfce7; color: var(--ok); }
-    .pill.draft, .pill.in_progress, .pill.action_required { background: #fef3c7; color: var(--warn); }
-    .pill.missing, .pill.blocked, .pill.negative { background: #fee2e2; color: var(--bad); }
+    .pill.approved, .pill.ready, .pill.done, .pill.positive, .pill.submitted { background: #dcfce7; color: var(--ok); }
+    .pill.draft, .pill.in_progress, .pill.action_required, .pill.closing_soon { background: #fef3c7; color: var(--warn); }
+    .pill.missing, .pill.blocked, .pill.negative, .pill.closed { background: #fee2e2; color: var(--bad); }
+    .pill.open_now, .pill.undergraduate, .pill.graduate { background: var(--accent-bg); color: var(--accent); }
+    .pill.upcoming, .pill.not_applicable { background: var(--surface-alt); color: var(--muted); }
     .empty { color: var(--muted); font-size: 0.85rem; margin: 6px 0; }
     .full { grid-column: 1 / -1; }
     footer {
@@ -151,7 +236,7 @@
 <body>
   <header>
     <div>
-      <h1>Grad &amp; Visa Copilot Dashboard</h1>
+      <h1>Grad &amp; Visa Copilot Dashboard <span class="pill upcoming">v0.5.0</span></h1>
     </div>
     <div class="controls">
       <button type="button" id="oauthSignInBtn">Sign In / Sign Up (OAuth)</button>
@@ -175,38 +260,120 @@
     </div>
 
     <div class="status-line" id="statusLine">Sign in with OAuth to view your private workspace, or open a local JSON snapshot backup.</div>
+
     <section class="card full" id="setupCard" style="margin-bottom:16px">
-      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
+      <div class="card-head" style="margin-bottom:8px">
         <h2 style="margin:0">Initial Setup &amp; Route Eligibility</h2>
         <button type="button" class="btn-secondary" id="toggleSetupBtn" style="display:none">Edit Setup Profile</button>
       </div>
-      <div id="profileSummary" style="font-size:0.86rem;color:var(--muted);margin-bottom:8px">Complete your bachelor's degree, target U.S. Master's course, and application route (direct with university representative vs through professors for eligible RA/TA/GA roles).</div>
+      <div id="profileSummary" style="font-size:0.86rem;color:var(--muted);margin-bottom:8px">
+        Choose Graduate (Master's/PhD) or Undergraduate (Bachelor's), select your intake season, and tailor your school list, checklist documents, and funding/application route.
+      </div>
       <form id="profileSetupForm">
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-bottom:8px">
-          <input type="text" id="profBachelor" placeholder="Completed Bachelor's (e.g. B.Sc. CS, BBA)" required />
+        <div class="form-grid">
+          <select id="profLevel">
+            <option value="graduate" selected>Graduate (Master's / PhD)</option>
+            <option value="undergraduate">Undergraduate (Bachelor's)</option>
+          </select>
+          <select id="profSeason">
+            <option value="auto" selected>Intake Season: Auto (Next Open)</option>
+            <option value="fall">Intake Season: Fall</option>
+            <option value="spring">Intake Season: Spring</option>
+            <option value="summer">Intake Season: Summer</option>
+            <option value="winter">Intake Season: Winter</option>
+          </select>
+          <input type="text" id="profPrior" placeholder="Completed Bachelor's (e.g. B.Sc. CS, BBA)" required />
           <input type="text" id="profMajor" placeholder="Major / specialization (optional)" />
           <input type="text" id="profTargetProg" placeholder="Target U.S. Master's (e.g. MS Data Science)" required />
-          <input type="text" id="profTerm" value="Fall 2027" placeholder="Target term (e.g. Fall 2027)" />
-          <select id="profCourseType" style="padding:7px 10px;border:1px solid var(--border);border-radius:6px;font-size:0.85rem">
+          <input type="text" id="profTerm" placeholder="Target term (blank = auto next open)" />
+          <select id="profCourseType">
             <option value="thesis_research">Thesis / Research track</option>
             <option value="coursework_professional">Coursework / Professional track</option>
+            <option value="undergrad_major">Undergraduate Major (Bachelor's)</option>
             <option value="either_unsure" selected>Open / Unsure</option>
           </select>
-          <select id="profRoute" style="padding:7px 10px;border:1px solid var(--border);border-radius:6px;font-size:0.85rem">
+          <select id="profRoute">
             <option value="auto_recommend" selected>Auto-recommend based on eligibility</option>
+            <option value="common_app_direct">Common App / Direct University Portal</option>
             <option value="direct_university_rep">Direct with university representative</option>
             <option value="professor_ra_ta_ga">Through professors (RA/TA/GA)</option>
             <option value="hybrid_both">Hybrid (both)</option>
           </select>
           <input type="text" id="profGpa" placeholder="GPA or % (optional)" />
-          <input type="text" id="profExp" placeholder="Research / work experience (optional)" />
+          <input type="text" id="profTests" placeholder="Test scores (SAT/ACT/GRE/IELTS/TOEFL/Duolingo)" />
         </div>
+        <input type="text" id="profExp" placeholder="Research / extracurricular / work experience (optional)" style="width:100%;margin-bottom:8px" />
+
+        <div id="undergradDocBox" class="sub-box" style="display:none">
+          <strong>Undergraduate Document Readiness Questionnaire</strong>
+          <div class="muted">Statuses sync into your Admissions packet when tailoring quickstart defaults.</div>
+          <div class="doc-readiness-grid" id="undergradDocInputs"></div>
+        </div>
+
         <label style="font-size:0.82rem;color:var(--muted);display:inline-flex;align-items:center;gap:6px;margin-right:12px">
-          <input type="checkbox" id="profReseed" /> Tailor 9 quickstart schools, drafts &amp; tasks to this profile
+          <input type="checkbox" id="profReseed" /> Tailor quickstart schools, checklist docs, drafts &amp; tasks to this profile
         </label>
         <button type="submit">Save Setup &amp; Compute Route</button>
       </form>
     </section>
+
+    <section class="card full" id="discoverCard" style="margin-bottom:16px">
+      <div class="card-head">
+        <div>
+          <h2 style="margin:0">Discover (Live Scan)</h2>
+          <div class="muted" id="seasonsMeta">Date-aware Fall / Winter / Spring / Summer intake calendar + live U.S. university &amp; OpenAlex faculty scanner.</div>
+        </div>
+        <div class="controls">
+          <select id="seasonLevelSelect">
+            <option value="graduate">Seasons: Graduate</option>
+            <option value="undergraduate">Seasons: Undergraduate</option>
+          </select>
+          <button type="button" class="btn-secondary" id="loadSeasonsBtn">Scan Upcoming Seasons</button>
+        </div>
+      </div>
+      <div id="seasonsBox"><p class="empty">Sign in and click "Scan Upcoming Seasons" to inspect live Fall, Winter, Spring, and Summer deadlines.</p></div>
+
+      <h3>Live University Scanner</h3>
+      <form id="discoverUniForm">
+        <div class="form-grid">
+          <input type="text" id="discQuery" placeholder="Keyword / university name (e.g. Purdue)" />
+          <input type="text" id="discMajor" placeholder="Major / topic (e.g. Computer Science)" />
+          <select id="discLevel">
+            <option value="graduate">Graduate (Master's / PhD)</option>
+            <option value="undergraduate">Undergraduate (Bachelor's)</option>
+          </select>
+          <select id="discSeason">
+            <option value="auto">Season: Auto (Next Open)</option>
+            <option value="fall">Season: Fall</option>
+            <option value="spring">Season: Spring</option>
+            <option value="summer">Season: Summer</option>
+            <option value="winter">Season: Winter</option>
+          </select>
+          <input type="text" id="discState" placeholder="State (optional, e.g. TX, Indiana)" />
+        </div>
+        <div class="controls">
+          <button type="submit" id="scanUnisAllBtn">Scan Universities &amp; Seasons</button>
+          <button type="button" class="btn-secondary" id="scanUnisOnlyBtn">Universities Only</button>
+          <span class="muted" id="uniSourceNote"></span>
+        </div>
+      </form>
+      <div id="discUniResults" class="result-list"><p class="empty">Run a university scan to discover matching U.S. schools and add them to your list.</p></div>
+
+      <h3>Live Professor / Lab Scanner (OpenAlex)</h3>
+      <div class="muted" style="margin-bottom:6px">Extracts real faculty authors and recent papers. Never fabricates email addresses — always verify official <code>.edu</code> emails on the department directory.</div>
+      <form id="discoverProfForm">
+        <div class="form-grid">
+          <input type="text" id="discProfUni" placeholder="University name (e.g. Purdue University)" required />
+          <input type="text" id="discProfTopic" placeholder="Research topic (e.g. machine learning)" required />
+        </div>
+        <div class="controls">
+          <button type="submit" id="scanProfsBtn">Scan Professors / Labs</button>
+          <span class="muted" id="profSourceNote"></span>
+        </div>
+      </form>
+      <div id="discProfResults" class="result-list"><p class="empty">Enter a university name and research topic to discover faculty researchers.</p></div>
+    </section>
+
     <div class="kpis" id="kpiRow"></div>
 
     <div class="grid">
@@ -261,7 +428,60 @@
     const PKCE_VERIFIER_KEY = "gv_pkce_verifier";
     const PKCE_STATE_KEY = "gv_pkce_state";
     const CLIENT_ID_KEY = "gv_client_id";
+
+    const UNDERGRAD_DOC_FIELDS = [
+      { key: "high_school_transcripts", label: "High School Transcripts (9–12)" },
+      { key: "board_exam_certificate", label: "Board Exam / +2 / A-Level / IB Certificate" },
+      { key: "english_proficiency", label: "English Proficiency (IELTS / TOEFL / Duolingo)" },
+      { key: "sat_act_status", label: "SAT / ACT Score Plan" },
+      { key: "personal_essay", label: "Common App / Personal Essay" },
+      { key: "counselor_teacher_lors", label: "Counselor & Teacher LORs" },
+      { key: "financial_support_docs", label: "Financial Support / Sponsor Docs" },
+      { key: "valid_passport", label: "Valid Passport (6+ mo validity)" },
+    ];
+    const UNDERGRAD_DOC_STATUSES = ["ready", "in_progress", "missing", "not_applicable"];
+
+    const ROUTE_LABELS = {
+      direct_university_rep: "Direct via University Representative",
+      professor_ra_ta_ga: "Through Professors (RA/TA/GA)",
+      hybrid_both: "Hybrid (Both Rep & Professors)",
+      common_app_direct: "Common App / Direct University Portal",
+      auto_recommend: "Auto-Recommend",
+    };
+
     let currentSnapshot = null;
+    let lastDiscoveredUnis = [];
+    let lastDiscoveredProfs = [];
+    let lastRecommendedTerm = "Fall 2027";
+
+    function buildUndergradDocInputs() {
+      const container = document.getElementById("undergradDocInputs");
+      container.innerHTML = UNDERGRAD_DOC_FIELDS.map(f => `
+        <div class="doc-readiness-item">
+          <label for="ugdoc_${f.key}">${esc(f.label)}</label>
+          <select id="ugdoc_${f.key}" data-ug-key="${f.key}">
+            ${UNDERGRAD_DOC_STATUSES.map(st => `<option value="${st}" ${st === "missing" ? "selected" : ""}>${esc(st.replaceAll("_", " "))}</option>`).join("")}
+          </select>
+        </div>
+      `).join("");
+    }
+
+    function updateSetupFormForLevel(level) {
+      const isUg = level === "undergraduate";
+      document.getElementById("profPrior").placeholder = isUg
+        ? "High School / +2 / A-Levels / IB"
+        : "Completed Bachelor's (e.g. B.Sc. CS, BBA)";
+      document.getElementById("profTargetProg").placeholder = isUg
+        ? "Target U.S. Bachelor's (e.g. B.S. Computer Science)"
+        : "Target U.S. Master's (e.g. MS Data Science)";
+      document.getElementById("undergradDocBox").style.display = isUg ? "block" : "none";
+      const routeSel = document.getElementById("profRoute");
+      const courseSel = document.getElementById("profCourseType");
+      if (isUg && routeSel.value === "auto_recommend") routeSel.value = "common_app_direct";
+      if (!isUg && routeSel.value === "common_app_direct") routeSel.value = "auto_recommend";
+      if (isUg && courseSel.value === "either_unsure") courseSel.value = "undergrad_major";
+      if (!isUg && courseSel.value === "undergrad_major") courseSel.value = "either_unsure";
+    }
 
     function getActiveToken() {
       const manual = document.getElementById("bearerToken").value.trim();
@@ -276,9 +496,26 @@
         .replaceAll('"', "&quot;");
     }
 
+    function safeUrl(val) {
+      if (!val) return "";
+      const s = String(val).trim();
+      if (/^https?:\/\//i.test(s)) return s;
+      if (/^10\.\d{4,9}\//i.test(s)) return `https://doi.org/${s}`;
+      return "";
+    }
+
     function pill(value) {
-      const safe = esc(value || "unknown");
-      return `<span class="pill ${safe}">${safe}</span>`;
+      const raw = String(value || "unknown").toLowerCase();
+      const safe = esc(raw);
+      return `<span class="pill ${safe}">${safe.replaceAll("_", " ")}</span>`;
+    }
+
+    function formatDays(days, kind) {
+      if (days === undefined || days === null || Number.isNaN(Number(days))) return "";
+      const n = Number(days);
+      if (n < 0) return `${kind}: ${Math.abs(n)}d ago`;
+      if (n === 0) return `${kind}: today`;
+      return `${kind}: in ${n}d`;
     }
 
     function renderTable(headers, rows) {
@@ -286,6 +523,310 @@
       const thead = `<tr>${headers.map(h => `<th>${esc(h)}</th>`).join("")}</tr>`;
       const tbody = rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join("")}</tr>`).join("");
       return `<table><thead>${thead}</thead><tbody>${tbody}</tbody></table>`;
+    }
+
+    function renderSeasonsData(data) {
+      const box = document.getElementById("seasonsBox");
+      const meta = document.getElementById("seasonsMeta");
+      const raw = Array.isArray(data) ? data : (Array.isArray(data?.seasons) ? data.seasons : []);
+      const today = data?.today || "";
+      const recTerm = data?.recommended_next_term || "";
+      if (recTerm) lastRecommendedTerm = recTerm;
+      if (today || recTerm) {
+        meta.innerHTML = `${today ? `Today: <strong>${esc(today)}</strong>` : ""}${recTerm ? ` &middot; Recommended next term: <strong>${esc(recTerm)}</strong>` : ""}`;
+      }
+      if (!raw.length) {
+        box.innerHTML = `<p class="empty">No seasonal deadlines returned.</p>`;
+        return;
+      }
+      box.innerHTML = `<div class="season-grid">${raw.map(s => `
+        <div class="season-card">
+          <div class="card-head">
+            <strong>${esc(s.term || `${s.season} ${s.year}`)}</strong>
+            ${pill(s.status || "upcoming")}
+          </div>
+          <div class="muted">Priority: <strong>${esc(s.priority_deadline || "—")}</strong>${s.days_until_priority !== undefined ? ` (${esc(formatDays(s.days_until_priority, "p"))})` : ""}</div>
+          <div class="muted">Regular: <strong>${esc(s.regular_deadline || "—")}</strong>${s.days_until_regular !== undefined ? ` (${esc(formatDays(s.days_until_regular, "r"))})` : ""}</div>
+          ${s.notes ? `<div class="muted" style="margin-top:4px">${esc(s.notes)}</div>` : ""}
+        </div>
+      `).join("")}</div>`;
+    }
+
+    function renderDiscoveredUniversities(unis, source) {
+      lastDiscoveredUnis = Array.isArray(unis) ? unis : [];
+      document.getElementById("uniSourceNote").textContent = source ? `Source: ${source}` : "";
+      const box = document.getElementById("discUniResults");
+      if (!lastDiscoveredUnis.length) {
+        box.innerHTML = `<p class="empty">No universities matched that query. Try a broader keyword or clear the state filter.</p>`;
+        return;
+      }
+      box.innerHTML = lastDiscoveredUnis.map((u, idx) => {
+        const href = safeUrl(u.homepage_url);
+        return `
+          <div class="result-card">
+            <div class="card-head">
+              <div>
+                <strong>${esc(u.name)}</strong>${u.state ? ` <span class="muted">(${esc(u.state)})</span>` : ""}
+                <div class="muted">
+                  ${esc(u.suggested_program || "Program TBD")} &middot; ${esc(u.suggested_term || "Term TBD")}
+                  ${href ? ` &middot; <a class="ext-link" href="${esc(href)}" target="_blank" rel="noopener noreferrer">Official site ↗</a>` : ""}
+                </div>
+              </div>
+              <div class="controls">
+                ${pill(u.intake_status || "upcoming")}
+                <button type="button" class="btn-ok" data-add-uni-idx="${idx}">+ Add to My List</button>
+              </div>
+            </div>
+            <div class="muted">
+              Priority: <strong>${esc(u.priority_deadline || "—")}</strong> &middot; Final: <strong>${esc(u.final_deadline || "—")}</strong>
+              ${u.suggested_route ? ` &middot; Route: ${esc(ROUTE_LABELS[u.suggested_route] || u.suggested_route)}` : ""}
+            </div>
+            ${u.funding_signal ? `<div class="muted" style="margin-top:3px"><strong>Funding:</strong> ${esc(u.funding_signal)}</div>` : ""}
+          </div>
+        `;
+      }).join("");
+
+      box.querySelectorAll("[data-add-uni-idx]").forEach(btn => {
+        btn.addEventListener("click", () => addDiscoveredUniversity(Number(btn.dataset.addUniIdx), btn));
+      });
+    }
+
+    function renderDiscoveredProfessors(profs, source, note) {
+      lastDiscoveredProfs = Array.isArray(profs) ? profs : [];
+      document.getElementById("profSourceNote").textContent = source ? `Source: ${source}` : "";
+      const box = document.getElementById("discProfResults");
+      if (!lastDiscoveredProfs.length) {
+        box.innerHTML = note
+          ? `<div class="note-box">${esc(note)}</div>`
+          : `<p class="empty">No matching faculty researchers found for that university and topic.</p>`;
+        return;
+      }
+      box.innerHTML = lastDiscoveredProfs.map((p, idx) => {
+        const orcidHref = safeUrl(p.orcid || p.orcid_url);
+        const oaHref = safeUrl(p.openalex_url || p.author_url || p.id);
+        const papers = Array.isArray(p.recent_papers)
+          ? p.recent_papers
+          : (Array.isArray(p.top_papers) ? p.top_papers : (Array.isArray(p.papers) ? p.papers : []));
+        return `
+          <div class="result-card">
+            <div class="card-head">
+              <div>
+                <strong>${esc(p.name || p.display_name || "Faculty Researcher")}</strong>
+                <div class="muted">
+                  ${p.cited_by_count !== undefined ? `Citations: <strong>${esc(p.cited_by_count)}</strong>` : ""}
+                  ${p.works_count !== undefined ? ` &middot; Works: <strong>${esc(p.works_count)}</strong>` : ""}
+                  ${orcidHref ? ` &middot; <a class="ext-link" href="${esc(orcidHref)}" target="_blank" rel="noopener noreferrer">ORCID ↗</a>` : ""}
+                  ${oaHref ? ` &middot; <a class="ext-link" href="${esc(oaHref)}" target="_blank" rel="noopener noreferrer">OpenAlex ↗</a>` : ""}
+                </div>
+              </div>
+              <button type="button" class="btn-secondary" data-draft-prof-idx="${idx}">Draft Email</button>
+            </div>
+            ${p.outreach_hook ? `<div style="margin-top:4px"><strong>Outreach hook:</strong> ${esc(p.outreach_hook)}</div>` : ""}
+            ${papers.length ? `<ul class="paper-list">${papers.slice(0, 3).map(paper => {
+              const pHref = safeUrl(paper.url || paper.doi);
+              const title = esc(paper.title || "Untitled paper");
+              const yr = paper.year ? ` (${esc(paper.year)})` : "";
+              return `<li>${pHref ? `<a class="ext-link" href="${esc(pHref)}" target="_blank" rel="noopener noreferrer">${title}</a>` : title}${yr}</li>`;
+            }).join("")}</ul>` : ""}
+            <div class="note-box">${esc(p.email_verification_note || "Verify official .edu faculty email on the university department directory before sending.")}</div>
+          </div>
+        `;
+      }).join("");
+
+      box.querySelectorAll("[data-draft-prof-idx]").forEach(btn => {
+        btn.addEventListener("click", () => createDraftForProfessor(Number(btn.dataset.draftProfIdx), btn));
+      });
+    }
+
+    async function addDiscoveredUniversity(idx, btn) {
+      const u = lastDiscoveredUnis[idx];
+      if (!u) return;
+      const token = getActiveToken();
+      if (!token) {
+        document.getElementById("statusLine").textContent = "Sign in first to add universities to your list.";
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = "Adding...";
+      try {
+        const expRes = await fetch("/api/state/export", {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!expRes.ok) throw new Error(`Export failed (HTTP ${expRes.status})`);
+        const snap = await expRes.json();
+        snap.tables = snap.tables || {};
+        const unis = Array.isArray(snap.tables.universities) ? snap.tables.universities : [];
+        const exists = unis.some(x => (x.name || "").toLowerCase() === (u.name || "").toLowerCase());
+        if (exists) {
+          btn.textContent = "Already in List";
+          document.getElementById("statusLine").textContent = `${u.name} is already in your target list.`;
+          return;
+        }
+        unis.push({
+          id: `disc-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+          name: u.name,
+          program: u.suggested_program || "Target Program",
+          term: u.suggested_term || lastRecommendedTerm || "Fall 2027",
+          phase: "prep",
+          status: "researching",
+          priority_deadline: u.priority_deadline || null,
+          final_deadline: u.final_deadline || null,
+          funding_signal: u.funding_signal || null,
+          portal_url: u.homepage_url || null,
+          notes: [u.state ? `State: ${u.state}` : "", u.ror_or_id ? `ID: ${u.ror_or_id}` : ""].filter(Boolean).join(" · "),
+        });
+        snap.tables.universities = unis;
+        const impRes = await fetch("/api/state/import?replace=false", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ replace: false, snapshot: snap }),
+        });
+        if (!impRes.ok) throw new Error(`Import failed (HTTP ${impRes.status})`);
+        btn.textContent = "✓ Added";
+        document.getElementById("statusLine").textContent = `Added ${u.name} to your target universities list.`;
+        await loadFromApi();
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = "+ Add to My List";
+        document.getElementById("statusLine").textContent = `Could not add university: ${err.message}`;
+      }
+    }
+
+    async function createDraftForProfessor(idx, btn) {
+      const p = lastDiscoveredProfs[idx];
+      if (!p) return;
+      const profName = p.name || p.display_name || "Professor";
+      const univ = p.institution || document.getElementById("discProfUni").value.trim() || "your university";
+      const topic = document.getElementById("discProfTopic").value.trim() || "your research";
+      const topPaper = Array.isArray(p.recent_papers) && p.recent_papers[0] ? p.recent_papers[0] : null;
+      const openingRef = topPaper?.title
+        ? `I recently read your paper "${topPaper.title}"${topPaper.year ? ` (${topPaper.year})` : ""} and was very excited by your work in ${topic}.`
+        : `I have been following your recent research in ${topic}.`;
+      const prof = currentSnapshot?.tables?.student_profile?.[0];
+      const targetProg = prof?.target_us_program || prof?.target_us_master_program || "the graduate program";
+      const targetTerm = prof?.target_term || lastRecommendedTerm || "Fall 2027";
+      const subject = `Prospective ${targetTerm} Applicant — Interest in ${topic}`;
+      const body = [
+        `Dear Professor ${profName},`,
+        "",
+        `I am planning to apply to ${targetProg} at ${univ} for ${targetTerm}. ${openingRef}`,
+        "",
+        `My background aligns closely with this direction, and I would be grateful to know whether you plan to advise new students for ${targetTerm}. I have attached my concise CV and unofficial transcript for your reference.`,
+        "",
+        `Thank you for your time and consideration.`,
+        "",
+        `Best regards,`,
+        `[Your Name]`,
+      ].join("\n");
+
+      const token = getActiveToken();
+      if (token) {
+        btn.disabled = true;
+        btn.textContent = "Saving Draft...";
+        try {
+          const expRes = await fetch("/api/state/export", {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if (!expRes.ok) throw new Error(`Export failed (HTTP ${expRes.status})`);
+          const snap = await expRes.json();
+          snap.tables = snap.tables || {};
+          const drafts = Array.isArray(snap.tables.email_drafts) ? snap.tables.email_drafts : [];
+          drafts.push({
+            id: `draft-prof-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+            recipient_name: profName,
+            recipient_role: "professor",
+            subject,
+            body,
+            attachment_reminder: "Attach CV + unofficial transcript (verify official .edu email first)",
+            status: "draft",
+          });
+          snap.tables.email_drafts = drafts;
+          const impRes = await fetch("/api/state/import?replace=false", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ replace: false, snapshot: snap }),
+          });
+          if (!impRes.ok) throw new Error(`Import failed (HTTP ${impRes.status})`);
+          btn.textContent = "✓ Draft Saved";
+          document.getElementById("statusLine").textContent = `Saved outreach draft for ${profName} (status: draft, verify .edu email before sending).`;
+          await loadFromApi();
+          return;
+        } catch (err) {
+          btn.disabled = false;
+          btn.textContent = "Draft Email";
+          document.getElementById("statusLine").textContent = `Could not save draft via API: ${err.message}`;
+        }
+      }
+      try {
+        await navigator.clipboard.writeText(`Subject: ${subject}\n\n${body}`);
+        btn.textContent = "Copied!";
+      } catch {
+        btn.textContent = "Sign In First";
+      }
+    }
+
+    async function loadSeasons() {
+      const token = getActiveToken();
+      if (!token) {
+        document.getElementById("seasonsBox").innerHTML = `<p class="empty">Sign in first to load live seasonal deadlines.</p>`;
+        return;
+      }
+      const level = document.getElementById("seasonLevelSelect").value;
+      try {
+        const res = await fetch(`/api/seasons?application_level=${encodeURIComponent(level)}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        renderSeasonsData(data);
+      } catch (err) {
+        document.getElementById("seasonsBox").innerHTML = `<p class="empty">Could not load seasons (${esc(err.message)}).</p>`;
+      }
+    }
+
+    async function runDiscover(payload) {
+      const token = getActiveToken();
+      if (!token) {
+        document.getElementById("statusLine").textContent = "Sign in first to run live discovery.";
+        return null;
+      }
+      document.getElementById("statusLine").textContent = `Running live scan (${payload.mode})...`;
+      const res = await fetch("/api/discover", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        document.getElementById("statusLine").textContent = `Discovery failed (HTTP ${res.status}).`;
+        return null;
+      }
+      const raw = await res.json();
+      const sc = raw?.structuredContent || raw;
+      if (sc?.seasons) {
+        renderSeasonsData(Array.isArray(sc.seasons) ? { today: sc.today, recommended_next_term: sc.recommended_next_term, seasons: sc.seasons } : sc.seasons);
+      }
+      if (payload.mode === "all" || payload.mode === "universities") {
+        const unis = Array.isArray(sc?.universities_found) ? sc.universities_found : (sc?.universities_found?.universities || sc?.universities || []);
+        renderDiscoveredUniversities(unis, sc?.sources?.universities || sc?.source || "");
+      }
+      if (payload.mode === "all" || payload.mode === "professors") {
+        const profs = Array.isArray(sc?.professors_found) ? sc.professors_found : (sc?.professors_found?.professors || sc?.professors || []);
+        const note = sc?.professors_found?.note || sc?.sources?.professors_note || sc?.note || "";
+        if (payload.mode === "professors" || profs.length || note) {
+          renderDiscoveredProfessors(profs, sc?.sources?.professors || "", note);
+        }
+      }
+      document.getElementById("statusLine").textContent = `Live scan complete (${payload.mode}).`;
+      return sc;
     }
 
     function renderSnapshot(snapshot) {
@@ -303,29 +844,55 @@
       const formEl = document.getElementById("profileSetupForm");
       const toggleBtn = document.getElementById("toggleSetupBtn");
       if (prof && prof.onboarding_completed) {
+        const level = prof.application_level === "undergraduate" ? "undergraduate" : "graduate";
+        const isUg = level === "undergraduate";
+        const prior = prof.prior_education || prof.bachelor_degree || "";
+        const target = prof.target_us_program || prof.target_us_master_program || "";
+        const intakeSeason = prof.intake_season || "auto";
         let roles = prof.eligible_roles || [];
         if (!roles.length && prof.eligible_roles_json) {
           try { roles = JSON.parse(prof.eligible_roles_json); } catch { roles = []; }
         }
-        const routeLabels = {
-          direct_university_rep: "Direct via University Representative",
-          professor_ra_ta_ga: "Through Professors (RA/TA/GA)",
-          hybrid_both: "Hybrid (Both Rep & Professors)",
-        };
+        let readiness = prof.undergrad_doc_readiness || {};
+        if (!Object.keys(readiness).length && prof.undergrad_doc_readiness_json) {
+          try { readiness = JSON.parse(prof.undergrad_doc_readiness_json); } catch { readiness = {}; }
+        }
+        const readinessEntries = UNDERGRAD_DOC_FIELDS.filter(f => readiness[f.key]);
+        const readyCount = readinessEntries.filter(f => readiness[f.key] === "ready").length;
+        const ugBadgeHtml = isUg && readinessEntries.length
+          ? `<div style="margin-top:6px"><strong>Undergrad Doc Readiness (${readyCount}/${readinessEntries.length} ready):</strong><div class="badge-row">${readinessEntries.map(f => `<span class="pill ${esc(readiness[f.key])}" title="${esc(f.label)}">${esc(f.key.replaceAll("_", " "))}: ${esc(readiness[f.key].replaceAll("_", " "))}</span>`).join("")}</div></div>`
+          : "";
+
         summaryEl.innerHTML =
-          `<strong>${esc(prof.bachelor_degree)}</strong> &rarr; <strong>${esc(prof.target_us_master_program)}</strong> (${esc(prof.target_term)}) ` +
-          `| Track: <strong>${esc(prof.course_type)}</strong> | Route: <strong>${esc(routeLabels[prof.application_route] || prof.application_route)}</strong> ` +
-          `| Recommended: ${esc(routeLabels[prof.recommended_route] || prof.recommended_route)}<br/>` +
-          `${roles.map(r => `<span class="pill ready" style="margin:4px 4px 0 0">${esc(r)}</span>`).join("")}` +
+          `<div class="badge-row">${pill(level)} <span class="pill upcoming">intake: ${esc(intakeSeason)}</span> ${prof.target_term ? `<span class="pill upcoming">${esc(prof.target_term)}</span>` : ""}</div>` +
+          `<strong>${esc(prior)}</strong> &rarr; <strong>${esc(target)}</strong> ` +
+          `| Route: <strong>${esc(ROUTE_LABELS[prof.application_route] || prof.application_route)}</strong> ` +
+          `| Recommended: ${esc(ROUTE_LABELS[prof.recommended_route] || prof.recommended_route)}` +
+          `${prof.test_scores_summary ? ` | Tests: <strong>${esc(prof.test_scores_summary)}</strong>` : ""}` +
+          `<div class="badge-row" style="margin-top:6px">${roles.map(r => `<span class="pill ready">${esc(r)}</span>`).join("")}</div>` +
+          ugBadgeHtml +
           `<div style="margin-top:6px">${esc(prof.route_guidance || "")}</div>`;
-        document.getElementById("profBachelor").value = prof.bachelor_degree || "";
+
+        document.getElementById("profLevel").value = level;
+        document.getElementById("profSeason").value = intakeSeason;
+        document.getElementById("profPrior").value = prior;
         document.getElementById("profMajor").value = prof.bachelor_major || "";
-        document.getElementById("profTargetProg").value = prof.target_us_master_program || "";
-        document.getElementById("profTerm").value = prof.target_term || "Fall 2027";
-        document.getElementById("profCourseType").value = prof.course_type || "either_unsure";
-        document.getElementById("profRoute").value = prof.application_route || "auto_recommend";
+        document.getElementById("profTargetProg").value = target;
+        document.getElementById("profTerm").value = prof.target_term || "";
+        document.getElementById("profCourseType").value = prof.course_type || (isUg ? "undergrad_major" : "either_unsure");
+        document.getElementById("profRoute").value = prof.application_route || (isUg ? "common_app_direct" : "auto_recommend");
         document.getElementById("profGpa").value = prof.gpa_or_percentage || "";
+        document.getElementById("profTests").value = prof.test_scores_summary || "";
         document.getElementById("profExp").value = prof.research_or_work_experience || "";
+        UNDERGRAD_DOC_FIELDS.forEach(f => {
+          const el = document.getElementById(`ugdoc_${f.key}`);
+          if (el) el.value = readiness[f.key] || "missing";
+        });
+        updateSetupFormForLevel(level);
+        document.getElementById("seasonLevelSelect").value = level;
+        document.getElementById("discLevel").value = level;
+        if (intakeSeason !== "auto") document.getElementById("discSeason").value = intakeSeason;
+        if (target && !document.getElementById("discMajor").value) document.getElementById("discMajor").value = target;
         formEl.style.display = "none";
         toggleBtn.style.display = "inline-block";
       } else {
@@ -350,8 +917,8 @@
       ].map(([label, val]) => `<div class="kpi"><div class="label">${esc(label)}</div><div class="val">${esc(val)}</div></div>`).join("");
 
       document.getElementById("universitiesBox").innerHTML = renderTable(
-        ["University", "Program", "Phase", "Status", "Priority Deadline", "Funding Signal"],
-        unis.map(u => [esc(u.name), esc(u.program), pill(u.phase), esc(u.status), esc(u.priority_deadline || "—"), esc(u.funding_signal || "—")])
+        ["University", "Program", "Term", "Phase", "Status", "Priority Deadline", "Funding Signal"],
+        unis.map(u => [esc(u.name), esc(u.program), esc(u.term || "—"), pill(u.phase), esc(u.status), esc(u.priority_deadline || "—"), esc(u.funding_signal || "—")])
       );
 
       document.getElementById("draftsBox").innerHTML = renderTable(
@@ -494,6 +1061,7 @@
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         renderSnapshot(data);
+        if (token) await loadSeasons();
       } catch (err) {
         document.getElementById("statusLine").textContent = `Could not load from API (${err.message}). You can still open a local JSON snapshot.`;
       }
@@ -526,7 +1094,7 @@
         document.getElementById("statusLine").textContent = "Sign in first to load quickstart defaults.";
         return;
       }
-      document.getElementById("statusLine").textContent = "Loading Fall 2027 quickstart defaults...";
+      document.getElementById("statusLine").textContent = "Loading quickstart defaults...";
       const res = await fetch("/api/quickstart/seed", {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
@@ -534,13 +1102,19 @@
       if (res.ok) {
         const data = await res.json();
         document.getElementById("statusLine").textContent = data.seeded
-          ? "Loaded Fall 2027 quickstart defaults."
+          ? "Loaded tailored quickstart defaults."
           : "Workspace already has data; nothing overwritten.";
         await loadFromApi();
       } else {
         document.getElementById("statusLine").textContent = `Quickstart failed (HTTP ${res.status}).`;
       }
     }
+
+    buildUndergradDocInputs();
+
+    document.getElementById("profLevel").addEventListener("change", (ev) => {
+      updateSetupFormForLevel(ev.target.value);
+    });
 
     document.getElementById("toggleSetupBtn").addEventListener("click", () => {
       const f = document.getElementById("profileSetupForm");
@@ -554,16 +1128,33 @@
         document.getElementById("statusLine").textContent = "Sign in first to save your setup profile.";
         return;
       }
+      const level = document.getElementById("profLevel").value;
+      const isUg = level === "undergraduate";
+      const prior = document.getElementById("profPrior").value.trim();
+      const target = document.getElementById("profTargetProg").value.trim();
       const reseed = document.getElementById("profReseed").checked;
+      const ugDocs = {};
+      if (isUg) {
+        UNDERGRAD_DOC_FIELDS.forEach(f => {
+          const el = document.getElementById(`ugdoc_${f.key}`);
+          ugDocs[f.key] = el ? el.value : "missing";
+        });
+      }
       const body = {
-        bachelor_degree: document.getElementById("profBachelor").value.trim(),
+        application_level: level,
+        prior_education: prior,
+        bachelor_degree: prior,
         bachelor_major: document.getElementById("profMajor").value.trim(),
-        target_us_master_program: document.getElementById("profTargetProg").value.trim(),
-        target_term: document.getElementById("profTerm").value.trim() || "Fall 2027",
+        target_us_program: target,
+        target_us_master_program: target,
+        target_term: document.getElementById("profTerm").value.trim(),
+        intake_season: document.getElementById("profSeason").value,
         course_type: document.getElementById("profCourseType").value,
         application_route: document.getElementById("profRoute").value,
         gpa_or_percentage: document.getElementById("profGpa").value.trim(),
+        test_scores_summary: document.getElementById("profTests").value.trim(),
         research_or_work_experience: document.getElementById("profExp").value.trim(),
+        undergrad_doc_readiness: isUg ? ugDocs : {},
       };
       const res = await fetch(`/api/profile?reseed_quickstart=${reseed ? "true" : "false"}`, {
         method: "PUT",
@@ -579,6 +1170,47 @@
       } else {
         document.getElementById("statusLine").textContent = `Could not save setup profile (HTTP ${res.status}).`;
       }
+    });
+
+    document.getElementById("loadSeasonsBtn").addEventListener("click", loadSeasons);
+    document.getElementById("seasonLevelSelect").addEventListener("change", loadSeasons);
+
+    document.getElementById("discoverUniForm").addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const seasonVal = document.getElementById("discSeason").value;
+      await runDiscover({
+        mode: "all",
+        application_level: document.getElementById("discLevel").value,
+        query: document.getElementById("discQuery").value.trim(),
+        major_or_topic: document.getElementById("discMajor").value.trim(),
+        season: seasonVal === "auto" ? null : seasonVal,
+        state: document.getElementById("discState").value.trim(),
+        limit: 8,
+      });
+    });
+
+    document.getElementById("scanUnisOnlyBtn").addEventListener("click", async () => {
+      const seasonVal = document.getElementById("discSeason").value;
+      await runDiscover({
+        mode: "universities",
+        application_level: document.getElementById("discLevel").value,
+        query: document.getElementById("discQuery").value.trim(),
+        major_or_topic: document.getElementById("discMajor").value.trim(),
+        season: seasonVal === "auto" ? null : seasonVal,
+        state: document.getElementById("discState").value.trim(),
+        limit: 8,
+      });
+    });
+
+    document.getElementById("discoverProfForm").addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      await runDiscover({
+        mode: "professors",
+        application_level: document.getElementById("discLevel").value,
+        university_for_professors: document.getElementById("discProfUni").value.trim(),
+        major_or_topic: document.getElementById("discProfTopic").value.trim(),
+        limit: 6,
+      });
     });
 
     document.getElementById("oauthSignInBtn").addEventListener("click", startOAuthPkce);
