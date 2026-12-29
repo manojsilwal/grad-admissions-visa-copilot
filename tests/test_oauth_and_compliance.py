@@ -235,7 +235,7 @@ class TestOAuthAndCompliance(unittest.TestCase):
             headers=headers_a,
             json={"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
         )
-        self.assertEqual(len(tools_res.json()["result"]["tools"]), 4)
+        self.assertEqual(len(tools_res.json()["result"]["tools"]), 5)
 
         add_a = self.client.post(
             "/mcp",

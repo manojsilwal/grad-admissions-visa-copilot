@@ -13,8 +13,9 @@ from app.compliance import compliance_router
 from app.config import Settings, get_settings
 from app.db import GradVisaStore
 from app.mcp_server import router as mcp_router
-from app.models import StateImportRequest, StudentProfileUpsert
+from app.models import DiscoverArgs, StateImportRequest, StudentProfileUpsert
 from app.oauth import OAuthKeyManager, oauth_router, resolve_public_base_url
+from app.tools import dispatch_tool
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DASHBOARD_HTML = BASE_DIR / "web" / "dashboard.html"
@@ -296,6 +297,33 @@ def create_app(database_url: str | None = None, settings: Settings | None = None
             "quickstart": qs,
             "overview": store.get_dashboard_overview(request.state.user_id),
         }
+
+    @app.get("/api/seasons", tags=["discovery"])
+    async def api_seasons(
+        application_level: str = Query(default="graduate"),
+    ) -> dict[str, Any]:
+        norm_level = application_level.strip().lower()
+        if norm_level not in {"undergraduate", "graduate"}:
+            raise HTTPException(
+                status_code=400,
+                detail="application_level must be 'undergraduate' or 'graduate'.",
+            )
+        from app.discovery import compute_upcoming_seasons
+
+        return compute_upcoming_seasons(application_level=norm_level)
+
+    @app.post("/api/discover", tags=["discovery"])
+    async def api_discover(
+        request: Request,
+        body: DiscoverArgs,
+        store: GradVisaStore = Depends(_get_store),
+    ) -> dict[str, Any]:
+        return dispatch_tool(
+            store,
+            request.state.user_id,
+            "discover_universities_and_faculty",
+            body.model_dump(),
+        )
 
     @app.post("/api/quickstart/seed", tags=["state"])
     async def api_quickstart_seed(

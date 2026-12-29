@@ -98,7 +98,7 @@ class TestMCPAppAndQuickstart(unittest.TestCase):
         )
         assert tlist is not None
         tools = tlist["result"]["tools"]
-        self.assertEqual(len(tools), 4)
+        self.assertEqual(len(tools), 5)
         by_name = {t["name"]: t for t in tools}
 
         for tool in tools:
@@ -278,7 +278,8 @@ class TestMCPAppAndQuickstart(unittest.TestCase):
         # Before profile setup, onboarding_required is True with onboarding_questions
         dash = dispatch_tool(self.store, self.user_a, "open_copilot_dashboard", {})
         self.assertTrue(dash["onboarding_required"])
-        self.assertEqual(len(dash["onboarding_questions"]), 4)
+        self.assertEqual(len(dash["onboarding_questions"]), 5)
+        self.assertEqual(len(dash["undergrad_doc_questions"]), 8)
 
         # Coursework / professional track -> recommends direct_university_rep
         res_direct = dispatch_tool(
