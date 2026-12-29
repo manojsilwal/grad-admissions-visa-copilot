@@ -493,13 +493,18 @@ async function pull({ silent = false, force = false } = {}) {
 async function loadSeasons() {
   try { S.seasons = await api('/api/seasons?application_level=' + level()); } catch { /* optional */ }
 }
+const HASH_TO_VIEW = { home: 'home', overview: 'home', setup: 'setup', discover: 'discover', schools: 'schools', universities: 'schools', emails: 'emails', drafts: 'emails', replies: 'emails', docs: 'docs', documents: 'docs', tasks: 'tasks', visa: 'visa', history: 'history' };
+const readHashView = () => HASH_TO_VIEW[String(location.hash || '').replace(/^#\/?/, '').toLowerCase()] || null;
+function setViewHash(v) { try { if (readHashView() !== v) history.replaceState(null, '', '#' + v); } catch { /* ignore */ } }
 async function loadAll() {
   try {
     S.me = await api('/api/me');
     S.authed = true;
     const r = await api('/api/workspace'); S.ws = r.workspace; cacheFiles(); S.sync = r.sync; S.pulledAt = Date.now();
     await loadSeasons();
-    if (S.ws.onboarding_required && !S.wizardDismissed) { S.view = 'setup'; startWizard(); }
+    const hv = readHashView();
+    if (hv) { S.view = hv; if (hv === 'setup' && S.ws.onboarding_required) startWizard(); }
+    else if (S.ws.onboarding_required && !S.wizardDismissed) { S.view = 'setup'; startWizard(); }
   } catch (e) { S.authed = e.auth ? false : S.authed; if (!e.auth) toast(e.message, 'err'); }
   render();
 }
@@ -931,7 +936,7 @@ document.addEventListener('click', async ev => {
   if (el.tagName === 'A') ev.preventDefault();
   const draft = id => T().email_drafts.find(x => x.id === id);
   switch (a) {
-    case 'nav': if (d.v !== 'visa') stopTimer(); S.view = d.v; if (d.v !== 'setup') S.wizard = null; render(); window.scrollTo(0, 0); break;
+    case 'nav': if (d.v !== 'visa') stopTimer(); S.view = d.v; if (d.v !== 'setup') S.wizard = null; setViewHash(d.v); render(); window.scrollTo(0, 0); break;
     case 'signin': signIn(); break; case 'signout': signOut(); break;
     case 'theme': S.theme = S.theme === 'dark' ? 'light' : 'dark'; localStorage.setItem('gv_theme', S.theme); render(); break;
     case 'refresh': S.stale = false; await pull({ force: true }); break;
@@ -1041,6 +1046,7 @@ async function poll() { if (document.hidden || !S.authed || S.wizard) { paintSyn
   setInterval(poll, 10000); setInterval(paintSync, 15000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && S.authed) pull(); });
   window.addEventListener('focus', () => { if (S.authed) pull(); });
+  window.addEventListener('hashchange', () => { const hv = readHashView(); if (hv && hv !== S.view) { if (hv !== 'visa') stopTimer(); S.view = hv; if (hv !== 'setup') S.wizard = null; render(); } });
 })();
 })();
 </script>

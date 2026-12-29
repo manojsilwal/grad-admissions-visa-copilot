@@ -275,6 +275,32 @@ def _pick_visa_question(category: str | None = None, seed: int | None = None) ->
     }
 
 
+_TAB_HASH_MAP: dict[str, str] = {
+    "overview": "#home",
+    "home": "#home",
+    "setup": "#setup",
+    "discover": "#discover",
+    "universities": "#schools",
+    "schools": "#schools",
+    "drafts": "#emails",
+    "replies": "#emails",
+    "emails": "#emails",
+    "documents": "#docs",
+    "docs": "#docs",
+    "tasks": "#tasks",
+    "visa": "#visa",
+    "history": "#history",
+}
+
+
+def _tab_deep_link(ui_tab: str) -> str:
+    dash = get_settings().public_base_url
+    if not dash:
+        return ""
+    frag = _TAB_HASH_MAP.get(ui_tab, "#home")
+    return f"[Open interactive view]({dash}/{frag})"
+
+
 def summarize_tool_output(name: str, output: Any) -> str | None:
     """Produce a short human-readable summary for grouped tools so chat stays clean."""
     if not isinstance(output, dict):
@@ -337,10 +363,13 @@ def summarize_tool_output(name: str, output: Any) -> str | None:
             return (
                 f"{base_msg} Initial setup is not completed yet. Ask the user these setup questions "
                 f"and save them with manage_applications(profile=..., force_reset_quickstart=true): {qs}.{dash_hint}{uni_docs_hint}{files_hint}"
+                + (f" {_tab_deep_link('setup')}" if _tab_deep_link("setup") else "")
             )
         prof = output.get("student_profile") or {}
         prior = prof.get("prior_education") or prof.get("bachelor_degree")
         target = prof.get("target_us_program") or prof.get("target_us_master_program")
+        deep = _tab_deep_link(str(output.get("ui_tab") or "overview"))
+        deep_suffix = f" {deep}" if deep else ""
         if target:
             level = prof.get("application_level", "graduate")
             readiness = prof.get("undergrad_doc_readiness") or {}
@@ -357,9 +386,9 @@ def summarize_tool_output(name: str, output: Any) -> str | None:
                 f"term={prof.get('target_term')}, intake_season={prof.get('intake_season', 'auto')}, "
                 f"course_type={prof.get('course_type')}, route={prof.get('application_route')}, "
                 f"gpa={prof.get('gpa_or_percentage') or 'n/a'}, tests={prof.get('test_scores_summary') or 'n/a'}."
-                f"{ready_txt}{uni_docs_hint}{files_hint}"
+                f"{ready_txt}{uni_docs_hint}{files_hint}{deep_suffix}"
             )
-        return f"{base_msg}{uni_docs_hint}{files_hint}"
+        return f"{base_msg}{uni_docs_hint}{files_hint}{deep_suffix}"
     if name == "manage_applications":
         parts = []
         prof = output.get("student_profile")
@@ -384,7 +413,8 @@ def summarize_tool_output(name: str, output: Any) -> str | None:
         synced = output.get("synced_university_documents")
         if isinstance(synced, dict) and synced.get("documents_created"):
             parts.append(f"generated {synced['documents_created']} university-specific document requirement(s)")
-        return "Application workspace updated: " + (", ".join(parts) if parts else "no changes requested") + "."
+        deep = _tab_deep_link(str(output.get("ui_tab") or "overview"))
+        return "Application workspace updated: " + (", ".join(parts) if parts else "no changes requested") + "." + (f" {deep}" if deep else "")
     if name == "manage_communications":
         parts = []
         for key, label in (
@@ -396,7 +426,8 @@ def summarize_tool_output(name: str, output: Any) -> str | None:
             items = output.get(key) or []
             if items:
                 parts.append(f"{len(items)} {label}")
-        return "Communications updated: " + (", ".join(parts) if parts else "no changes requested") + "."
+        deep = _tab_deep_link(str(output.get("ui_tab") or "drafts"))
+        return "Communications updated: " + (", ".join(parts) if parts else "no changes requested") + "." + (f" {deep}" if deep else "")
     if name == "practice_visa_interview":
         parts = []
         saved = output.get("saved_answers") or []
@@ -405,7 +436,8 @@ def summarize_tool_output(name: str, output: Any) -> str | None:
         nq = output.get("next_question")
         if isinstance(nq, dict) and nq.get("question"):
             parts.append(f"next question ({nq.get('category')}): \"{nq.get('question')}\"")
-        return "F-1 Visa Prep: " + (", ".join(parts) if parts else "ready") + "."
+        deep = _tab_deep_link("visa")
+        return "F-1 Visa Prep: " + (", ".join(parts) if parts else "ready") + "." + (f" {deep}" if deep else "")
     if name == "discover_universities_and_faculty":
         sources = output.get("sources") or {}
         unis = output.get("universities_found") or []
@@ -422,7 +454,8 @@ def summarize_tool_output(name: str, output: Any) -> str | None:
         if profs or "professors" in sources:
             src_p = sources.get("professors", "unknown")
             parts.append(f"{len(profs)} faculty match(es) [{src_p}]")
-        return "Discovery Live Scan: " + ", ".join(parts) + "."
+        deep = _tab_deep_link("discover")
+        return "Discovery Live Scan: " + ", ".join(parts) + "." + (f" {deep}" if deep else "")
     return None
 
 
@@ -447,6 +480,7 @@ def dispatch_tool(
         out: dict[str, Any] = {
             "user_id": user_id,
             "ui_tab": parsed.tab,
+            "dashboard_url": get_settings().public_base_url,
             "onboarding_required": workspace["onboarding_required"],
             "student_profile": workspace["student_profile"],
             "workspace": workspace,

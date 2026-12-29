@@ -81,6 +81,18 @@ class TestMCPAppAndQuickstart(unittest.TestCase):
         self.assertNotIn("<script src=", html_text.lower())
         self.assertNotIn("<link rel=\"stylesheet\" href=", html_text.lower())
         self.assertIn("ui/initialize", html_text)
+        self.assertIn("B.Tech Food Technology", html_text)
+        self.assertIn("University-specific requirements", html_text)
+
+        # tools/call for grouped UI tools returns SEP-1865 _meta.ui.resourceUri
+        tcall = handle_mcp_message(
+            self.store,
+            self.user_a,
+            {"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "open_copilot_dashboard", "arguments": {}}},
+        )
+        assert tcall is not None
+        self.assertEqual(tcall["result"]["_meta"]["ui"]["resourceUri"], MCP_APP_URI)
+        self.assertEqual(tcall["result"]["_meta"]["ui/resourceUri"], MCP_APP_URI)
 
         bad_read = handle_mcp_message(
             self.store,

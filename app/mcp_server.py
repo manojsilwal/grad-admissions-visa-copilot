@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import uuid
 from pathlib import Path
 from typing import Any
@@ -14,12 +15,15 @@ from pydantic import ValidationError
 from app.config import get_settings
 from app.db import GradVisaStore, activity_source
 from app.tools import (
+    GROUPED_TOOL_NAMES,
     MCP_APP_MIME,
     MCP_APP_URI,
     TOOL_DEFINITIONS,
     dispatch_tool,
     summarize_tool_output,
 )
+
+logger = logging.getLogger("grad_visa.mcp")
 
 SUPPORTED_PROTOCOL_VERSION = "2025-03-26"
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -75,6 +79,7 @@ def handle_mcp_message(
     settings = get_settings()
 
     if method == "initialize":
+        logger.info("mcp method=%s", method)
         client_version = params.get("protocolVersion") if isinstance(params, dict) else None
         return _jsonrpc_result(
             req_id,
@@ -100,9 +105,11 @@ def handle_mcp_message(
         return _jsonrpc_result(req_id, {})
 
     if method == "tools/list":
+        logger.info("mcp method=%s", method)
         return _jsonrpc_result(req_id, {"tools": TOOL_DEFINITIONS})
 
     if method == "resources/list":
+        logger.info("mcp method=%s", method)
         resources: list[dict[str, Any]] = [
             {
                 "uri": MCP_APP_URI,
@@ -125,6 +132,7 @@ def handle_mcp_message(
 
     if method == "resources/read":
         uri = params.get("uri") if isinstance(params, dict) else None
+        logger.info("mcp method=%s uri=%s", method, uri)
         if isinstance(uri, str) and uri.startswith("gradvisa://files/"):
             file_id = uri[len("gradvisa://files/") :].strip()
             rec = store.get_uploaded_file(user_id, file_id, include_binary=True, include_text=True)
@@ -182,6 +190,7 @@ def handle_mcp_message(
         arguments = params.get("arguments") or {}
         if not isinstance(tool_name, str) or not isinstance(arguments, dict):
             return _jsonrpc_error(req_id, -32602, "Expected string 'name' and object 'arguments'")
+        logger.info("mcp method=%s tool=%s", method, tool_name)
         source_token = activity_source.set("gemini")
         try:
             output = dispatch_tool(
@@ -193,14 +202,17 @@ def handle_mcp_message(
             )
             summary = summarize_tool_output(tool_name, output)
             text_payload = summary if summary is not None else json.dumps(output, indent=2, ensure_ascii=False)
-            return _jsonrpc_result(
-                req_id,
-                {
-                    "content": [{"type": "text", "text": text_payload}],
-                    "structuredContent": output,
-                    "isError": False,
-                },
-            )
+            result_payload: dict[str, Any] = {
+                "content": [{"type": "text", "text": text_payload}],
+                "structuredContent": output,
+                "isError": False,
+            }
+            if tool_name in GROUPED_TOOL_NAMES:
+                result_payload["_meta"] = {
+                    "ui": {"resourceUri": MCP_APP_URI},
+                    "ui/resourceUri": MCP_APP_URI,
+                }
+            return _jsonrpc_result(req_id, result_payload)
         except ValidationError as exc:
             return _jsonrpc_result(
                 req_id,
