@@ -90,7 +90,7 @@
             border-radius: 12px; padding: 10px 13px; outline: none; transition: border-color .15s, background .15s; }
     input:focus, select:focus, textarea:focus { border-color: var(--brand); background: var(--surface); }
     textarea { min-height: 130px; resize: vertical; } label.f { display: grid; gap: 6px; font-size: 12px; font-weight: 700; color: var(--muted); }
-    .fgrid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+    .fgrid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); align-items: start; }
     .chips { display: flex; flex-wrap: wrap; gap: 7px; }
     .chip { border: 1.5px solid var(--border); background: var(--surface); color: var(--text); border-radius: 99px; padding: 6px 13px; font-size: 12.5px; font-weight: 600; }
     .chip:hover { border-color: var(--brand); } .chip.on { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); }
@@ -295,8 +295,43 @@ const UG_DOCS = [
 ];
 const SEG = [['missing', 'Missing'], ['in_progress', 'Working'], ['ready', 'Ready'], ['not_applicable', 'N/A']];
 const DOC_SEG = [['missing', 'Missing'], ['in_progress', 'Working'], ['ready', 'Ready'], ['submitted', 'Sent']];
-const PRIOR_CHIPS = { undergraduate: ['High school (US)', '+2 / Higher secondary', 'A-Levels', 'IB Diploma', 'CBSE / ICSE 12th'], graduate: ['B.Sc. Computer Science', 'B.E. Engineering', 'BBA', 'B.Sc. Mathematics', 'B.Tech IT'] };
-const GOAL_CHIPS = { undergraduate: ['B.S. Computer Science', 'B.S. Engineering', 'B.S. Business', 'B.S. Biology', 'B.A. Economics'], graduate: ['MS Computer Science', 'MS Data Science', 'MS Artificial Intelligence', 'MS Electrical Engineering', 'MBA'] };
+const PRIOR_GROUPS = {
+  graduate: [
+    ['Food, Agriculture & Life Sciences', ['B.Tech Food Technology', 'B.Sc. Food Science & Nutrition', 'B.Sc. Agriculture', 'B.Sc. Biotechnology', 'B.Sc. Microbiology', 'B.Sc. Biology / Life Sciences', 'B.Pharm Pharmacy', 'B.Sc. Nursing (BSN)']],
+    ['Computer Science & IT', ['B.Sc. Computer Science', 'B.Tech / B.E. Computer Engineering', 'B.Tech IT / Information Systems', 'BCA / B.Sc. Software Engineering', 'B.Sc. Data Science']],
+    ['Engineering & Architecture', ['B.E. / B.Tech Civil Engineering', 'B.E. / B.Tech Electrical Engineering', 'B.E. / B.Tech Mechanical Engineering', 'B.E. / B.Tech Chemical Engineering', 'B.E. / B.Tech Biomedical Engineering', 'B.Arch Architecture']],
+    ['Business, Finance & Economics', ['BBA (Business Administration)', 'B.Com / B.Sc. Accounting & Finance', 'B.A. / B.Sc. Economics']],
+    ['Sciences, Design & Law', ['B.Sc. Chemistry', 'B.Sc. Physics', 'B.Sc. Mathematics / Statistics', 'B.Des / BFA Design & Fine Arts', 'LL.B. Law', 'B.A. Humanities / Social Sciences']],
+  ],
+  undergraduate: [
+    ['Secondary / High School', ['+2 Science (NEB / HSEB)', '+2 Management / Commerce', '+2 Humanities', 'High School Diploma (US / International)', 'A-Levels (Cambridge / Edexcel)', 'IB Diploma', 'CBSE / ICSE 12th', 'Diploma / Associate Degree']],
+  ],
+};
+const GOAL_GROUPS = {
+  graduate: [
+    ['Food, Agriculture & Life Sciences', ['MS Food Science', 'MS Food Science & Technology', 'MS Nutrition & Food Science', 'MS Agricultural & Biological Engineering', 'MS Biotechnology', 'MS Microbiology', 'MS Biology / Biomedical Sciences', 'MPH Public Health', 'MSN Nursing', 'MS Pharmaceutical Sciences']],
+    ['Computer Science & Data', ['MS Computer Science', 'MS Data Science', 'MS Artificial Intelligence', 'MS Software Engineering', 'MS Cybersecurity', 'MS Information Systems']],
+    ['Engineering', ['MS Electrical Engineering', 'MS Mechanical Engineering', 'MS Civil / Structural Engineering', 'MS Chemical Engineering', 'MS Industrial Engineering', 'M.Eng. Engineering']],
+    ['Business & Management', ['MBA', 'MS Business Analytics', 'MS Finance', 'MS Supply Chain Management', 'MS Accounting']],
+    ['Design, Law & Policy', ['M.Arch Architecture', 'MS UX / HCI Design', 'LL.M. Law', 'MPA / MPP Public Policy', 'MS Economics', 'M.Ed. Education']],
+  ],
+  undergraduate: [
+    ['Food, Health & Life Sciences', ['B.S. Food Science', 'B.S. Nutrition & Dietetics', 'B.S. Biology', 'B.S. Biotechnology', 'B.S. Nursing (BSN)', 'B.S. Public Health']],
+    ['Computer Science & Engineering', ['B.S. Computer Science', 'B.S. Data Science', 'B.S. Electrical Engineering', 'B.S. Mechanical Engineering', 'B.S. Civil Engineering', 'B.S. Chemical Engineering']],
+    ['Business, Design & Liberal Arts', ['B.S. Business Administration', 'B.S. Finance / Accounting', 'B.A. Economics', 'B.Arch Architecture', 'B.F.A. / B.Des Design', 'B.A. Psychology', 'Undecided / Exploratory']],
+  ],
+};
+const MAJOR_GROUPS = [
+  ['Food & Life Sciences', ['Food Processing & Preservation', 'Food Microbiology & Safety', 'Food Chemistry & Analysis', 'Dairy / Meat / Cereal Technology', 'Human Nutrition & Dietetics', 'Biotechnology / Genetics', 'Epidemiology / Public Health']],
+  ['CS & Data', ['Machine Learning / AI', 'Data Science & Analytics', 'Systems & Cloud Computing', 'Cybersecurity', 'Software Engineering']],
+  ['Engineering & Business', ['Power / VLSI / Embedded Systems', 'Robotics & Controls', 'Structural / Geotechnical Engineering', 'Process / Chemical Engineering', 'Finance & Quantitative Analytics', 'Supply Chain & Operations']],
+];
+const GPA_GROUPS = [
+  ['GPA / Percentage Scale', ['3.8 – 4.0 GPA (90%+ / Distinction)', '3.5 – 3.79 GPA (80% – 89% / First Division)', '3.2 – 3.49 GPA (75% – 79%)', '3.0 – 3.19 GPA (70% – 74%)', '2.7 – 2.99 GPA (65% – 69%)', 'Below 2.7 GPA (< 65%)']],
+];
+const flatOpts = groups => groups.flatMap(([, items]) => items);
+const isInGroups = (groups, val) => !val || flatOpts(groups).includes(val);
+const CUSTOM_SENTINEL = '__custom__';
 
 /* ================= state ================= */
 const S = {
@@ -513,15 +548,25 @@ const ring = (pct, size = 116, color = '#fff', track = 'rgba(255,255,255,.25)') 
 
 /* ================= wizard ================= */
 const WSTEPS = ['Level', 'Background', 'Plan', 'Readiness', 'Review'];
+function syncWizardCustomFlags(d, customObj) {
+  const lvl = d.application_level || 'graduate';
+  customObj.prior_education = !!d.prior_education && !isInGroups(PRIOR_GROUPS[lvl], d.prior_education);
+  customObj.target_us_program = !!d.target_us_program && !isInGroups(GOAL_GROUPS[lvl], d.target_us_program);
+  customObj.bachelor_major = !!d.bachelor_major && !isInGroups(MAJOR_GROUPS, d.bachelor_major);
+  customObj.gpa_or_percentage = !!d.gpa_or_percentage && !isInGroups(GPA_GROUPS, d.gpa_or_percentage);
+}
 function startWizard(step = 0) {
   const p = P() || {}; const lvl = p.application_level || 'graduate';
   const ug = {}; UG_DOCS.forEach(([k]) => { ug[k] = p.undergrad_doc_readiness?.[k] || 'missing'; });
-  S.wizard = { step, saved: null, data: {
+  const data = {
     application_level: lvl, prior_education: profilePrior(p), bachelor_major: p.bachelor_major || '', target_us_program: profileTarget(p),
     gpa_or_percentage: p.gpa_or_percentage || '', test_scores_summary: p.test_scores_summary || '', research_or_work_experience: p.research_or_work_experience || '',
     intake_season: p.intake_season || 'auto', course_type: p.course_type || (lvl === 'undergraduate' ? 'undergrad_major' : 'either_unsure'),
     application_route: p.application_route || 'auto_recommend', undergrad_doc_readiness: ug, tailor: T().universities.length === 0,
-  } };
+  };
+  const custom = {};
+  syncWizardCustomFlags(data, custom);
+  S.wizard = { step, saved: null, data, custom };
 }
 function wizPick(k, v) {
   const d = S.wizard.data; d[k] = v;
@@ -529,6 +574,7 @@ function wizPick(k, v) {
     d.course_type = v === 'undergraduate' ? 'undergrad_major' : (d.course_type === 'undergrad_major' ? 'either_unsure' : d.course_type);
     if (v === 'undergraduate' && !['auto_recommend', 'common_app_direct'].includes(d.application_route)) d.application_route = 'auto_recommend';
     if (v === 'graduate' && d.application_route === 'common_app_direct') d.application_route = 'auto_recommend';
+    syncWizardCustomFlags(d, S.wizard.custom || (S.wizard.custom = {}));
     loadSeasons().then(render);
   }
   render();
@@ -543,7 +589,13 @@ async function wizSave() {
   if (out) { S.wizard.saved = out.student_profile || P(); S.wizard.step = 5; await loadSeasons(); render(); }
 }
 const choice = (k, v, icon, title, sub, sel) => `<button type="button" class="choice ${sel ? 'sel' : ''}" data-a="wiz-pick" data-k="${k}" data-val="${v}"><span class="tick">${ic('check', 'sm')}</span><span class="ico">${ic(icon)}</span><span class="t">${esc(title)}</span><span class="s">${esc(sub)}</span></button>`;
-const chipRow = (k, arr, cur) => `<div class="chips" style="margin-top:8px">${arr.map(v => `<button type="button" class="chip ${cur === v ? 'on' : ''}" data-a="wiz-pick" data-k="${k}" data-val="${esc(v)}">${esc(v)}</button>`).join('')}</div>`;
+const dropdownField = (field, groups, curVal, { blankLabel, customPlaceholder }) => {
+  const customMap = S.wizard?.custom || {};
+  const isCustom = !!customMap[field];
+  const selVal = isCustom ? CUSTOM_SENTINEL : (curVal || '');
+  const opts = groups.map(([label, items]) => `<optgroup label="${esc(label)}">${items.map(item => `<option value="${esc(item)}" ${selVal === item ? 'selected' : ''}>${esc(item)}</option>`).join('')}</optgroup>`).join('');
+  return `<select data-bind-select="${field}" aria-label="${esc(blankLabel)}"><option value="">${esc(blankLabel)}</option>${opts}<option value="${CUSTOM_SENTINEL}" ${isCustom ? 'selected' : ''}>Other (type my own)…</option></select>${isCustom ? `<input data-bind="${field}" value="${esc(curVal)}" placeholder="${esc(customPlaceholder)}" style="margin-top:8px" />` : ''}`;
+};
 
 function wizardView() {
   const w = S.wizard, d = w.data, ug = d.application_level === 'undergraduate';
@@ -556,10 +608,10 @@ function wizardView() {
   let body = '';
   if (w.step === 0) body = `<h2>What are you applying for?</h2><p class="lead">This tailors deadlines, documents and who you should contact.</p>
     <div class="choices">${choice('application_level', 'undergraduate', 'book', 'Undergraduate', "Bachelor's degree in the USA", ug)}${choice('application_level', 'graduate', 'cap', 'Graduate', "Master's or PhD in the USA", !ug)}</div>`;
-  if (w.step === 1) body = `<h2>Your background &amp; goal</h2><p class="lead">Pick a suggestion or type your own.</p>
-    <div class="sec"><div class="lab">${ug ? 'Education so far' : "Bachelor's degree completed"}</div><input data-bind="prior_education" value="${esc(d.prior_education)}" placeholder="${ug ? 'e.g. +2 Science, A-Levels, IB' : 'e.g. B.Sc. Computer Science'}" />${chipRow('prior_education', PRIOR_CHIPS[d.application_level], d.prior_education)}</div>
-    <div class="sec"><div class="lab">${ug ? 'Bachelor’s program you want in the USA' : 'Master’s program you want in the USA'}</div><input data-bind="target_us_program" value="${esc(d.target_us_program)}" placeholder="${ug ? 'e.g. B.S. Computer Science' : 'e.g. MS Data Science'}" />${chipRow('target_us_program', GOAL_CHIPS[d.application_level], d.target_us_program)}</div>
-    <div class="fgrid sec">${ug ? '' : `<label class="f">Major / specialization (optional)<input data-bind="bachelor_major" value="${esc(d.bachelor_major)}" placeholder="e.g. Machine Learning" /></label>`}<label class="f">GPA or percentage (optional)<input data-bind="gpa_or_percentage" value="${esc(d.gpa_or_percentage)}" placeholder="e.g. 3.6/4.0 or 82%" /></label></div>`;
+  if (w.step === 1) body = `<h2>Your background &amp; goal</h2><p class="lead">Select from the dropdowns — or choose Other to enter your own.</p>
+    <div class="sec"><div class="lab">${ug ? 'Education so far' : "Bachelor's degree completed"}</div>${dropdownField('prior_education', PRIOR_GROUPS[d.application_level], d.prior_education, { blankLabel: ug ? 'Select your education level…' : "Select your bachelor's degree…", customPlaceholder: ug ? 'e.g. +2 Science, IB Diploma' : 'e.g. B.Tech Food Technology' })}</div>
+    <div class="sec"><div class="lab">${ug ? 'Bachelor’s program you want in the USA' : 'Master’s program you want in the USA'}</div>${dropdownField('target_us_program', GOAL_GROUPS[d.application_level], d.target_us_program, { blankLabel: ug ? "Select your target bachelor's program…" : "Select your target master's program…", customPlaceholder: ug ? 'e.g. B.S. Food Science' : 'e.g. MS Food Science & Technology' })}</div>
+    <div class="fgrid sec">${ug ? '' : `<label class="f">Major / specialization (optional)${dropdownField('bachelor_major', MAJOR_GROUPS, d.bachelor_major, { blankLabel: 'Select specialization (optional)…', customPlaceholder: 'e.g. Food Processing & Preservation' })}</label>`}<label class="f">GPA or percentage (optional)${dropdownField('gpa_or_percentage', GPA_GROUPS, d.gpa_or_percentage, { blankLabel: 'Select GPA / percentage range…', customPlaceholder: 'e.g. 3.6/4.0 or 82%' })}</label></div>`;
   if (w.step === 2) {
     const seasonChips = ['auto', 'fall', 'spring', 'summer', 'winter'].map(s => { const t = s === 'auto' ? null : termFor(s); const sub = s === 'auto' ? `Recommended: ${S.seasons?.recommended_next_term || '…'}` : t ? `${t.term} · priority ${t.priority_deadline}` : 'No open window';
       return `<button type="button" class="choice ${d.intake_season === s ? 'sel' : ''}" data-a="wiz-pick" data-k="intake_season" data-val="${s}"><span class="tick">${ic('check', 'sm')}</span><span class="t" style="text-transform:capitalize">${s === 'auto' ? 'Auto' : s}</span><span class="s">${esc(sub)}</span></button>`; }).join('');
@@ -672,7 +724,7 @@ function discoverView() {
     <div class="small muted" style="background:var(--surface2);padding:8px 10px;border-radius:10px">${esc(f.email_verification_note || 'Verify the official .edu email before sending.')}</div>
     <div class="row between" style="margin-top:auto">${safeUrl(f.openalex_url) ? `<a class="small" style="color:var(--brand);font-weight:700;text-decoration:none" href="${esc(safeUrl(f.openalex_url))}" target="_blank" rel="noopener noreferrer">Profile ${ic('ext', 'sm')}</a>` : '<span></span>'}<button class="btn sm" data-a="prof-draft" data-i="${i}">${ic('mail', 'sm')} Draft email</button></div></div>`; }).join('')}</div>` : `<div class="empty">${ic('users')}${esc(d.noteP || 'No matching researchers found.')}</div>`;
   return `<div class="card"><div class="card-h">${ic('clock')}<h2>Live intake calendar</h2><span class="spacer"></span><span class="small muted">Ordered by application deadline</span><span class="pill brand">${lvl === 'undergraduate' ? 'Undergraduate' : 'Graduate'}</span></div>${seasonsHtml()}</div>
-  <div class="card mt"><div class="card-h">${ic('landmark')}<h2>Find universities</h2></div><form data-form="scan-unis"><div class="fgrid"><label class="f">Keyword<input name="query" value="${esc(d.query)}" placeholder="e.g. Purdue" /></label><label class="f">Major<input name="major" value="${esc(d.major)}" placeholder="e.g. Computer Science" /></label>
+  <div class="card mt"><div class="card-h">${ic('landmark')}<h2>Find universities</h2></div><form data-form="scan-unis"><div class="fgrid"><label class="f">Keyword<input name="query" value="${esc(d.query)}" placeholder="e.g. Purdue" /></label><label class="f">Major<input name="major" list="discoverMajors" value="${esc(d.major)}" placeholder="e.g. Food Science, Computer Science" /><datalist id="discoverMajors">${flatOpts(GOAL_GROUPS[lvl]).map(m => `<option value="${esc(m)}"></option>`).join('')}</datalist></label>
     <label class="f">Season<select name="season"><option value="">Any</option>${['fall', 'spring', 'summer', 'winter'].map(s => `<option value="${s}" ${d.season === s ? 'selected' : ''}>${s[0].toUpperCase() + s.slice(1)}</option>`).join('')}</select></label><label class="f">State (optional)<input name="state" value="${esc(d.state)}" placeholder="e.g. IN" /></label></div>
     <div class="row" style="margin-top:12px"><button class="btn" ${d.busyU ? 'disabled' : ''}>${ic('search', 'sm')} Scan universities</button></div></form><div class="mt">${uniCards}</div></div>
   ${lvl === 'graduate' ? `<div class="card mt"><div class="card-h">${ic('users')}<h2>Find professors &amp; labs</h2></div><form data-form="scan-profs"><div class="fgrid"><label class="f">University<input name="uni" value="${esc(d.uni)}" placeholder="e.g. Purdue University" required /></label><label class="f">Research topic<input name="topic" value="${esc(d.topic)}" placeholder="e.g. machine learning" required /></label></div>
@@ -924,6 +976,24 @@ document.addEventListener('click', async ev => {
 document.addEventListener('input', ev => { const el = ev.target; if (el.dataset.bind && S.wizard) S.wizard.data[el.dataset.bind] = el.value; });
 document.addEventListener('change', ev => {
   const el = ev.target;
+  if (el.dataset.bindSelect && S.wizard) {
+    const f = el.dataset.bindSelect;
+    S.wizard.custom = S.wizard.custom || {};
+    if (el.value === CUSTOM_SENTINEL) {
+      S.wizard.custom[f] = true;
+      const lvl = S.wizard.data.application_level || 'graduate';
+      const groups = f === 'prior_education' ? PRIOR_GROUPS[lvl] : f === 'target_us_program' ? GOAL_GROUPS[lvl] : f === 'bachelor_major' ? MAJOR_GROUPS : GPA_GROUPS;
+      if (isInGroups(groups, S.wizard.data[f])) S.wizard.data[f] = '';
+      render();
+      const inp = document.querySelector(`[data-bind="${f}"]`);
+      if (inp) inp.focus();
+    } else {
+      S.wizard.custom[f] = false;
+      S.wizard.data[f] = el.value;
+      render();
+    }
+    return;
+  }
   if (el.dataset.bindCheck && S.wizard) S.wizard.data[el.dataset.bindCheck] = el.checked;
   if (el.id === 'fileInput' && el.files?.[0]) {
     const docId = $('#fileDocSelect')?.value || '';

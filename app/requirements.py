@@ -108,6 +108,25 @@ def classify_subject(program: str, major: str = "", level: str = "graduate") -> 
     if any(
         kw in text
         for kw in (
+            "food",
+            "nutrition",
+            "dietetics",
+            "dairy",
+            "agricultur",
+            "agronomy",
+            "horticulture",
+            "animal science",
+            "poultry",
+            "crop science",
+            "fermentation",
+            "cereal",
+        )
+    ):
+        return _pack("food_agri_bio", "Food Science, Agriculture & Life Sciences", "GRE")
+
+    if any(
+        kw in text
+        for kw in (
             "public health",
             "mph",
             "nursing",
@@ -462,6 +481,15 @@ def build_core_documents(
             ("Official English Test Scores (IELTS/TOEFL)", "in_progress", "Check minimum speaking/writing bands per department.", "required", "english"),
             ("3 Letters of Recommendation (LORs)", "missing", "Include studio professors or creative directors.", "required", "academic"),
         ]
+    elif subj_key == "food_agri_bio":
+        adm_docs = [
+            ("Academic CV (Research & Lab Format)", "in_progress", "Include GPA, food chemistry/microbiology/processing labs, QA/QC internships, and thesis/publications.", "required", "academic"),
+            ("Statement of Purpose (Lab & Faculty Fit)", "in_progress", "Connect your food tech/science background to specific U.S. faculty labs and align with your F-1 story.", "required", "academic"),
+            ("Combined Academic Transcripts PDF", "ready", "Unofficial combined PDF for portal uploads.", "required", "academic"),
+            ("Official English Test Scores (IELTS/TOEFL)", "in_progress", "Schedule official ETS/IELTS score sends early; verify Duolingo policy per school.", "required", "english"),
+            ("3 Letters of Recommendation (Academic / Lab)", "missing", "Request from thesis advisor, food lab faculty, or QA/R&D supervisor.", "required", "academic"),
+            ("Lab / Food Processing Research Summary", "in_progress", "Summarize lab instruments, food safety/HACCP work, or undergraduate research.", "optional", "portfolio"),
+        ]
     elif subj_key == "health_bio_nursing":
         adm_docs = [
             ("Academic / Clinical CV", "in_progress", "Detail lab/clinical hours, research, publications, and certifications.", "required", "academic"),
@@ -520,7 +548,7 @@ _SCHOOL_POLICIES: list[tuple[tuple[str, ...], dict[str, Any]]] = [
         {
             "grad_eng": ("required", "IELTS 6.5 (no band < 6.0) or TOEFL 80; Duolingo generally not accepted for grad."),
             "ug_eng": ("required", "IELTS 6.5, TOEFL 80, or Duolingo 115 accepted for first-year review."),
-            "grad_gre": ("not_required", "GRE not required / optional for Purdue MS CS and most grad tracks."),
+            "grad_gre": ("not_required", "GRE not required / optional for most Purdue graduate tracks (verify department)."),
             "ug_sat": ("required", "SAT or ACT required for Purdue first-year admission."),
             "fin": ("conditional", "Post-admit financial certification for I-20 (waived if fully funded by RA/TA)."),
             "wes": False,
@@ -531,7 +559,7 @@ _SCHOOL_POLICIES: list[tuple[tuple[str, ...], dict[str, Any]]] = [
         {
             "grad_eng": ("required", "IELTS 6.5 (bands >= 6.0) or TOEFL 80 required for international applicants."),
             "ug_eng": ("required", "IELTS 6.5 or TOEFL 80 required unless exempt by English schooling."),
-            "grad_gre": ("required", "GRE compulsory for UGA CS and select graduate departments."),
+            "grad_gre": ("required", "GRE compulsory for select UGA graduate departments (verify your program)."),
             "ug_sat": ("required", "SAT or ACT required by University System of Georgia policy."),
             "fin": ("conditional", "Submit Certificate of Finances post-admit for I-20 issuance."),
             "wes": False,
@@ -542,7 +570,7 @@ _SCHOOL_POLICIES: list[tuple[tuple[str, ...], dict[str, Any]]] = [
         {
             "grad_eng": ("conditional", "IELTS 7.5 / TOEFL 103 for full status & TA eligibility (6.5 / 79 limited)."),
             "ug_eng": ("required", "IELTS 6.5–7.5, TOEFL 80–102, or Duolingo 105–125 depending on college."),
-            "grad_gre": ("optional", "GRE optional for UIUC MS CS; submit only if it strengthens your profile."),
+            "grad_gre": ("optional", "GRE optional for many UIUC graduate programs; submit only if it strengthens your profile."),
             "ug_sat": ("optional", "Test-optional for UIUC undergraduate admission; check Honors/scholarship impact."),
             "fin": ("conditional", "Financial proof requested after admission to issue Form I-20."),
             "wes": False,
@@ -553,7 +581,7 @@ _SCHOOL_POLICIES: list[tuple[tuple[str, ...], dict[str, Any]]] = [
         {
             "grad_eng": ("required", "IELTS 6.5, TOEFL 80, or Duolingo 105 accepted."),
             "ug_eng": ("required", "IELTS 6.0, TOEFL 61+, or Duolingo 95+ accepted for undergrad."),
-            "grad_gre": ("conditional", "GRE required for MS CS (Ira A. Fulton); optional for MS SE and select tracks."),
+            "grad_gre": ("conditional", "GRE required for select ASU graduate tracks (e.g. MS CS); optional for others."),
             "ug_sat": ("optional", "Test-optional for admission; SAT/ACT can boost merit scholarship tiers."),
             "fin": ("required", "Financial Guarantee & bank statement requested upfront / for fast I-20."),
             "wes": False,
@@ -564,7 +592,7 @@ _SCHOOL_POLICIES: list[tuple[tuple[str, ...], dict[str, Any]]] = [
         {
             "grad_eng": ("required", "IELTS 6.5, TOEFL 80, or Duolingo 105 accepted; waiver possible for select degrees."),
             "ug_eng": ("required", "IELTS 6.5, TOEFL 80, or Duolingo 105 accepted."),
-            "grad_gre": ("required", "GRE required for MS CS and scholarship consideration unless waived."),
+            "grad_gre": ("required", "GRE required for select UTD graduate tracks and scholarship consideration unless waived."),
             "ug_sat": ("optional", "Test-optional for admission; strongly recommended for AES merit scholarships."),
             "fin": ("required", "Financial affidavit & bank letter required early for I-20 processing."),
             "wes": True,
@@ -575,7 +603,7 @@ _SCHOOL_POLICIES: list[tuple[tuple[str, ...], dict[str, Any]]] = [
         {
             "grad_eng": ("required", "IELTS 7.0 or TOEFL 92 (Duolingo 125 accepted by select programs)."),
             "ug_eng": ("required", "IELTS 6.5–7.0, TOEFL 80–95, or Duolingo 115–125."),
-            "grad_gre": ("optional", "GRE optional for MS CS; verify specific sub-track policies."),
+            "grad_gre": ("optional", "GRE optional for many UW–Madison graduate programs; verify specific department policies."),
             "ug_sat": ("optional", "Test-optional for UW–Madison undergraduate admission."),
             "fin": ("conditional", "Post-admit financial documentation required for I-20."),
             "wes": False,
@@ -586,7 +614,7 @@ _SCHOOL_POLICIES: list[tuple[tuple[str, ...], dict[str, Any]]] = [
         {
             "grad_eng": ("required", "IELTS 6.5 (bands >= 6.5) or TOEFL 80 (sections >= 18)."),
             "ug_eng": ("required", "IELTS 6.5, TOEFL 80, or Duolingo 110 accepted."),
-            "grad_gre": ("optional", "GRE optional/waived for most NCSU MS CS & engineering cohorts."),
+            "grad_gre": ("optional", "GRE optional/waived for most NCSU graduate cohorts; verify your department."),
             "ug_sat": ("required", "SAT/ACT required for UNC System applicants (check current cycle waiver)."),
             "fin": ("conditional", "Certificate of Financial Responsibility submitted post-admit for I-20."),
             "wes": False,
@@ -597,7 +625,7 @@ _SCHOOL_POLICIES: list[tuple[tuple[str, ...], dict[str, Any]]] = [
         {
             "grad_eng": ("required", "IELTS 6.5 or TOEFL 79 (higher writing/speaking for TA roles)."),
             "ug_eng": ("required", "IELTS 6.5, TOEFL 79, or Duolingo 110 accepted."),
-            "grad_gre": ("not_required", "GRE not required for UMN MS CS."),
+            "grad_gre": ("not_required", "GRE not required for many UMN graduate programs; verify your department."),
             "ug_sat": ("optional", "Test-optional for UMN first-year applicants."),
             "fin": ("conditional", "Financial certification submitted after admission for I-20."),
             "wes": False,
@@ -889,6 +917,15 @@ def build_university_documents(
             "notes": f"{university_name}: Upload curated portfolio (SlideRoom/PDF) matching {program} prompts. {VERIFY_NOTE}",
             "requirement_level": "required",
             "category": "portfolio",
+        }
+    elif subj_key == "food_agri_bio":
+        supp_doc = {
+            "title": "Faculty Lab Fit & Science Prerequisites (Chem / Microbio)",
+            "bucket": "admissions",
+            "status": "missing",
+            "notes": f"{university_name}: Match 2–3 food/agri faculty labs and verify organic chemistry, microbiology, and calculus prerequisites. {VERIFY_NOTE}",
+            "requirement_level": "conditional",
+            "category": "academic",
         }
     elif subj_key == "health_bio_nursing":
         supp_doc = {

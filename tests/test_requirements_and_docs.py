@@ -55,6 +55,25 @@ class TestDynamicDocumentRequirements(unittest.TestCase):
         self.assertTrue(any("WES" in t for t in mph_titles))
         self.assertTrue(any("Writing Sample" in t for t in llm_titles))
 
+    def test_food_technology_classification_and_tailored_docs(self) -> None:
+        subj = classify_subject("MS Food Science & Technology", "Food Processing & Preservation", "graduate")
+        self.assertEqual(subj["key"], "food_agri_bio")
+        self.assertEqual(subj["label"], "Food Science, Agriculture & Life Sciences")
+        self.assertEqual(subj["test_type"], "GRE")
+
+        core_titles = {d["title"] for d in build_core_documents("graduate", "MS Food Science & Technology")}
+        self.assertIn("Academic CV (Research & Lab Format)", core_titles)
+        self.assertIn("Lab / Food Processing Research Summary", core_titles)
+        self.assertFalse(any("GitHub" in t for t in core_titles))
+
+        purdue = {d["category"]: d for d in build_university_documents("Purdue University", "MS Food Science & Technology", "graduate")}
+        uga = {d["category"]: d for d in build_university_documents("University of Georgia (UGA)", "MS Food Science & Technology", "graduate")}
+        asu = {d["category"]: d for d in build_university_documents("Arizona State University (ASU)", "MS Food Science & Technology", "graduate")}
+        self.assertEqual(purdue["testing"]["requirement_level"], "not_required")
+        self.assertEqual(uga["testing"]["requirement_level"], "required")
+        self.assertEqual(asu["financial"]["requirement_level"], "required")
+        self.assertIn("Chem / Microbio", purdue["academic"]["title"])
+
     def test_university_differentiation_same_subject_grad_and_undergrad(self) -> None:
         purdue = {d["category"]: d for d in build_university_documents("Purdue University", "MS Computer Science", "graduate")}
         uga = {d["category"]: d for d in build_university_documents("University of Georgia (UGA)", "MS Computer Science", "graduate")}

@@ -463,9 +463,47 @@ function renderProfileSetupCard() {
           <select name="intake_season" id="profSeasonSelect">
             ${INTAKE_SEASONS.map((s) => `<option value="${s}" ${(p.intake_season || "auto") === s ? "selected" : ""}>Intake Season: ${esc(seasonLabel(s))}</option>`).join("")}
           </select>
-          <input name="prior_education" id="profPriorInput" value="${esc(p.prior_education || "")}" placeholder="${isUndergrad ? "High School / +2 / A-Levels / IB" : "Completed Bachelor's degree (e.g. B.Sc. CS, BBA)"}" required />
-          <input name="bachelor_major" id="profMajorInput" value="${esc(p.bachelor_major || "")}" placeholder="Major / stream / specialization (optional)" />
-          <input name="target_us_program" id="profTargetInput" value="${esc(p.target_us_program || "")}" placeholder="${isUndergrad ? "Target U.S. Bachelor's (e.g. B.S. Computer Science)" : "Target U.S. Master's course (e.g. MS Data Science)"}" required />
+          <input name="prior_education" id="profPriorInput" list="mcpPriorList" value="${esc(p.prior_education || "")}" placeholder="${isUndergrad ? "High School / +2 / A-Levels / IB" : "Completed Bachelor's degree (e.g. B.Tech Food Technology, B.Sc. CS)"}" required />
+          <datalist id="mcpPriorList">
+            <option value="B.Tech Food Technology"></option>
+            <option value="B.Sc. Food Science & Nutrition"></option>
+            <option value="B.Sc. Agriculture"></option>
+            <option value="B.Sc. Biotechnology"></option>
+            <option value="B.Sc. Microbiology"></option>
+            <option value="B.Sc. Computer Science"></option>
+            <option value="B.E. / B.Tech Civil Engineering"></option>
+            <option value="B.E. / B.Tech Electrical Engineering"></option>
+            <option value="BBA (Business Administration)"></option>
+            <option value="+2 Science (NEB / HSEB)"></option>
+            <option value="A-Levels (Cambridge / Edexcel)"></option>
+            <option value="IB Diploma"></option>
+          </datalist>
+          <input name="bachelor_major" id="profMajorInput" list="mcpMajorList" value="${esc(p.bachelor_major || "")}" placeholder="Major / stream / specialization (optional)" />
+          <datalist id="mcpMajorList">
+            <option value="Food Processing & Preservation"></option>
+            <option value="Food Microbiology & Safety"></option>
+            <option value="Food Chemistry & Analysis"></option>
+            <option value="Human Nutrition & Dietetics"></option>
+            <option value="Machine Learning / AI"></option>
+            <option value="Data Science & Analytics"></option>
+            <option value="Cybersecurity"></option>
+            <option value="Finance & Quantitative Analytics"></option>
+          </datalist>
+          <input name="target_us_program" id="profTargetInput" list="mcpTargetList" value="${esc(p.target_us_program || "")}" placeholder="${isUndergrad ? "Target U.S. Bachelor's (e.g. B.S. Food Science)" : "Target U.S. Master's course (e.g. MS Food Science & Technology)"}" required />
+          <datalist id="mcpTargetList">
+            <option value="MS Food Science"></option>
+            <option value="MS Food Science & Technology"></option>
+            <option value="MS Nutrition & Food Science"></option>
+            <option value="MS Agricultural & Biological Engineering"></option>
+            <option value="MS Biotechnology"></option>
+            <option value="MPH Public Health"></option>
+            <option value="MS Computer Science"></option>
+            <option value="MS Data Science"></option>
+            <option value="MS Artificial Intelligence"></option>
+            <option value="MBA"></option>
+            <option value="B.S. Food Science"></option>
+            <option value="B.S. Computer Science"></option>
+          </datalist>
           <input name="target_term" id="profTermInput" value="${esc(p.target_term || "")}" placeholder="Target term (blank = auto next open, e.g. Fall 2027)" />
           <select name="course_type" id="profCourseTypeSelect">
             <option value="thesis_research" ${p.course_type === "thesis_research" ? "selected" : ""}>Thesis / Research track</option>
