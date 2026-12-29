@@ -713,6 +713,8 @@ async def oauth_authorize_post(request: Request):
                 password_hash=hash_password(password),
                 display_name=display_name,
             )
+            if settings.auto_seed_quickstart:
+                store.seed_quickstart_defaults(user["id"], force=False)
         except ValueError as exc:
             return _rerender(str(exc))
     else:

@@ -295,9 +295,16 @@ class TestGradVisaMCPStore(unittest.TestCase):
         assert list_res is not None
         names = [t["name"] for t in list_res["result"]["tools"]]
         self.assertEqual(len(names), len(TOOL_DEFINITIONS))
-        self.assertEqual(len(names), 15)
-        self.assertIn("draft_approve", names)
-        self.assertIn("visa_mock_question", names)
+        self.assertEqual(len(names), 4)
+        self.assertEqual(
+            names,
+            [
+                "open_copilot_dashboard",
+                "manage_applications",
+                "manage_communications",
+                "practice_visa_interview",
+            ],
+        )
 
         call_res = handle_mcp_message(
             self.store,

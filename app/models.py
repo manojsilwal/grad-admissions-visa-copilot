@@ -97,3 +97,46 @@ class VisaAnswerSave(BaseModel):
 class StateImportRequest(BaseModel):
     replace: bool = False
     snapshot: dict[str, Any]
+
+
+UiTab = Literal[
+    "overview",
+    "universities",
+    "drafts",
+    "documents",
+    "replies",
+    "tasks",
+    "visa",
+    "history",
+]
+
+
+class OpenCopilotDashboardArgs(BaseModel):
+    tab: UiTab = "overview"
+    phase: UniversityPhase | None = None
+    bucket: DocumentBucket | None = None
+    task_status: TaskStatus | None = None
+    history_limit: int = Field(default=50, ge=1, le=500)
+    seed_if_empty: bool = False
+
+
+class ManageApplicationsArgs(BaseModel):
+    seed_quickstart: bool = False
+    force_reset_quickstart: bool = False
+    universities: list[UniversityUpsert] = Field(default_factory=list)
+    documents: list[DocumentUpdate] = Field(default_factory=list)
+    tasks: list[TaskUpsert] = Field(default_factory=list)
+
+
+class ManageCommunicationsArgs(BaseModel):
+    create_drafts: list[DraftCreate] = Field(default_factory=list)
+    edit_drafts: list[DraftEdit] = Field(default_factory=list)
+    approve_drafts: list[DraftApprove] = Field(default_factory=list)
+    log_replies: list[ReplyLog] = Field(default_factory=list)
+
+
+class PracticeVisaInterviewArgs(BaseModel):
+    save_answers: list[VisaAnswerSave] = Field(default_factory=list)
+    draw_next_question: bool = True
+    category: VisaCategory | None = None
+    seed: int | None = None

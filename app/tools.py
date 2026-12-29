@@ -1,4 +1,4 @@
-"""MCP tool definitions and dispatcher for Grad & Visa Remote MCP Server."""
+"""Grouped MCP tools + interactive MCP Apps metadata + legacy tool dispatch compatibility."""
 
 from __future__ import annotations
 
@@ -11,11 +11,18 @@ from app.models import (
     DraftApprove,
     DraftCreate,
     DraftEdit,
+    ManageApplicationsArgs,
+    ManageCommunicationsArgs,
+    OpenCopilotDashboardArgs,
+    PracticeVisaInterviewArgs,
     ReplyLog,
     TaskUpsert,
     UniversityUpsert,
     VisaAnswerSave,
 )
+
+MCP_APP_URI = "ui://grad-visa/command-center.html"
+MCP_APP_MIME = "text/html;profile=mcp-app"
 
 VISA_QUESTION_BANK: dict[str, list[dict[str, str]]] = {
     "program_fit": [
@@ -75,132 +82,95 @@ VISA_QUESTION_BANK: dict[str, list[dict[str, str]]] = {
 }
 
 
+def _ui_meta(*, entrypoints: bool = False) -> dict[str, Any]:
+    meta: dict[str, Any] = {
+        "ui": {"resourceUri": MCP_APP_URI, "visibility": ["model", "app"]},
+        "ui/resourceUri": MCP_APP_URI,
+    }
+    if entrypoints:
+        meta["com.google.antigravity/ui"] = {
+            "entrypoints": [
+                {"type": "aux_pane", "title": "Grad & Visa Copilot"},
+                {"type": "global", "title": "Grad & Visa Copilot"},
+            ]
+        }
+    return meta
+
+
 TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {
-        "name": "dashboard_get_overview",
-        "description": "Return a high-level overview of the user's graduate applications, draft approval queue, document readiness, open tasks, visa prep score, and recent activity.",
-        "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
-    },
-    {
-        "name": "university_list",
-        "description": "List tracked target universities, optionally filtered by phase (prep, outreach, replies, visa, decision).",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "phase": {
-                    "type": "string",
-                    "enum": ["prep", "outreach", "replies", "visa", "decision"],
-                    "description": "Optional workflow phase filter.",
-                }
-            },
-            "additionalProperties": False,
+        "name": "open_copilot_dashboard",
+        "title": "Open Grad & Visa Command Center",
+        "description": (
+            "Open the interactive Grad & Visa Command Center UI inline in chat with all 8 tabs "
+            "(Overview, Universities, Email Drafts, Documents, Replies, Tasks, F-1 Visa Prep, History) "
+            "hydrated in a single read-only call."
+        ),
+        "inputSchema": OpenCopilotDashboardArgs.model_json_schema(),
+        "annotations": {
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
         },
+        "_meta": _ui_meta(entrypoints=True),
     },
     {
-        "name": "university_upsert",
-        "description": "Create or update a target university entry and automatically log the change to activity_history.",
-        "inputSchema": UniversityUpsert.model_json_schema(),
-    },
-    {
-        "name": "draft_create",
-        "description": "Create a new professor cold email, recommender follow-up, or admissions draft in 'draft' status (never sends email).",
-        "inputSchema": DraftCreate.model_json_schema(),
-    },
-    {
-        "name": "draft_edit",
-        "description": "Edit an existing email draft. Editing a previously approved draft resets its status to 'draft' so a human must re-approve before sending.",
-        "inputSchema": DraftEdit.model_json_schema(),
-    },
-    {
-        "name": "draft_approve",
-        "description": "Human-in-the-loop gate: mark an email draft as 'approved' and ready for manual send WITHOUT silently sending any external email.",
-        "inputSchema": DraftApprove.model_json_schema(),
-    },
-    {
-        "name": "document_list",
-        "description": "List documents split by bucket (admissions or visa) and optionally filtered by university_id.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "bucket": {"type": "string", "enum": ["admissions", "visa"]},
-                "university_id": {"type": "string"},
-            },
-            "additionalProperties": False,
+        "name": "manage_applications",
+        "title": "Manage Applications (Batched)",
+        "description": (
+            "Batch-update your graduate application workspace in ONE single call: optionally seed "
+            "Fall 2027 quickstart defaults (9 schools, 3 drafts, 13 docs, 5 tasks, 1 reply template, "
+            "2 F-1 visa Q&As), add/update universities, update Admissions/Visa documents, and add/update "
+            "future tasks. Always returns the updated interactive Command Center UI."
+        ),
+        "inputSchema": ManageApplicationsArgs.model_json_schema(),
+        "annotations": {
+            "readOnlyHint": False,
+            "destructiveHint": False,
+            "idempotentHint": False,
+            "openWorldHint": False,
         },
+        "_meta": _ui_meta(),
     },
     {
-        "name": "document_update",
-        "description": "Create or update an admissions or visa document status and log the change to activity_history.",
-        "inputSchema": DocumentUpdate.model_json_schema(),
-    },
-    {
-        "name": "reply_log",
-        "description": "Log an incoming reply from a professor, admissions office, or recommender with summary, sentiment, and next step.",
-        "inputSchema": ReplyLog.model_json_schema(),
-    },
-    {
-        "name": "reply_list",
-        "description": "List logged incoming replies, optionally filtered by university_id.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {"university_id": {"type": "string"}},
-            "additionalProperties": False,
+        "name": "manage_communications",
+        "title": "Manage Drafts & Replies (Batched)",
+        "description": (
+            "Batch-manage outreach emails and incoming replies in ONE single call: create drafts, "
+            "edit drafts (editing resets approval), approve drafts via the human-in-the-loop gate "
+            "(sets sent=false; never sends external emails silently), and log incoming replies. "
+            "Always returns the updated interactive Command Center UI."
+        ),
+        "inputSchema": ManageCommunicationsArgs.model_json_schema(),
+        "annotations": {
+            "readOnlyHint": False,
+            "destructiveHint": False,
+            "idempotentHint": False,
+            "openWorldHint": False,
         },
+        "_meta": _ui_meta(),
     },
     {
-        "name": "task_list",
-        "description": "List future tasks/follow-ups, optionally filtered by status or university_id.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "status": {"type": "string", "enum": ["open", "in_progress", "done", "blocked"]},
-                "university_id": {"type": "string"},
-            },
-            "additionalProperties": False,
+        "name": "practice_visa_interview",
+        "title": "F-1 Visa Mock Interview",
+        "description": (
+            "Save one or more F-1 visa mock interview answers (with refined phrasing, critique, "
+            "and 1-5 readiness score) and/or draw the next timed 30-45 second practice question in "
+            "ONE call. Always returns the updated interactive Command Center UI on the Visa Prep tab."
+        ),
+        "inputSchema": PracticeVisaInterviewArgs.model_json_schema(),
+        "annotations": {
+            "readOnlyHint": False,
+            "destructiveHint": False,
+            "idempotentHint": False,
+            "openWorldHint": False,
         },
-    },
-    {
-        "name": "task_upsert",
-        "description": "Create or update a future task or follow-up reminder and record it in activity_history.",
-        "inputSchema": TaskUpsert.model_json_schema(),
-    },
-    {
-        "name": "history_list",
-        "description": "List timestamped activity_history entries for auditing mutations across sessions.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "entity_type": {"type": "string"},
-                "limit": {"type": "integer", "minimum": 1, "maximum": 500, "default": 50},
-            },
-            "additionalProperties": False,
-        },
-    },
-    {
-        "name": "visa_mock_question",
-        "description": "Return one F-1 visa mock interview question with coaching tip and target 30-45 second response window.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "category": {
-                    "type": "string",
-                    "enum": ["program_fit", "funding", "home_ties", "academic_history", "general"],
-                    "description": "Optional interview category.",
-                },
-                "seed": {
-                    "type": "integer",
-                    "description": "Optional deterministic seed for repeatable selection.",
-                },
-            },
-            "additionalProperties": False,
-        },
-    },
-    {
-        "name": "visa_answer_save",
-        "description": "Save an F-1 visa mock interview answer, refined phrasing, critique, and readiness score (1-5).",
-        "inputSchema": VisaAnswerSave.model_json_schema(),
+        "_meta": _ui_meta(),
     },
 ]
+
+GROUPED_TOOL_NAMES = {t["name"] for t in TOOL_DEFINITIONS}
 
 
 def _pick_visa_question(category: str | None = None, seed: int | None = None) -> dict[str, Any]:
@@ -217,15 +187,142 @@ def _pick_visa_question(category: str | None = None, seed: int | None = None) ->
     }
 
 
+def summarize_tool_output(name: str, output: Any) -> str | None:
+    """Produce a short human-readable summary for grouped tools so chat stays clean."""
+    if not isinstance(output, dict):
+        return None
+    if name == "open_copilot_dashboard":
+        totals = (output.get("workspace") or {}).get("overview", {}).get("totals", {})
+        return (
+            f"Opened Grad & Visa Command Center (tab: {output.get('ui_tab', 'overview')}). "
+            f"{totals.get('universities', 0)} schools, "
+            f"{totals.get('drafts_awaiting_approval', 0)} drafts to review, "
+            f"{totals.get('open_tasks', 0)} open tasks."
+        )
+    if name == "manage_applications":
+        parts = []
+        qs = output.get("quickstart")
+        if isinstance(qs, dict):
+            parts.append("seeded Fall 2027 quickstart defaults" if qs.get("seeded") else "quickstart skipped (workspace already has data)")
+        for key, label in (("universities", "universities"), ("documents", "documents"), ("tasks", "tasks")):
+            items = output.get(key) or []
+            if items:
+                parts.append(f"updated {len(items)} {label}")
+        return "Application workspace updated: " + (", ".join(parts) if parts else "no changes requested") + "."
+    if name == "manage_communications":
+        parts = []
+        for key, label in (
+            ("created_drafts", "created draft(s)"),
+            ("edited_drafts", "edited draft(s)"),
+            ("approved_drafts", "approved draft(s) [sent=false]"),
+            ("logged_replies", "logged reply(ies)"),
+        ):
+            items = output.get(key) or []
+            if items:
+                parts.append(f"{len(items)} {label}")
+        return "Communications updated: " + (", ".join(parts) if parts else "no changes requested") + "."
+    if name == "practice_visa_interview":
+        parts = []
+        saved = output.get("saved_answers") or []
+        if saved:
+            parts.append(f"saved {len(saved)} answer(s)")
+        nq = output.get("next_question")
+        if isinstance(nq, dict) and nq.get("question"):
+            parts.append(f"next question ({nq.get('category')}): \"{nq.get('question')}\"")
+        return "F-1 Visa Prep: " + (", ".join(parts) if parts else "ready") + "."
+    return None
+
+
 def dispatch_tool(
     store: GradVisaStore,
     user_id: str,
     name: str,
     arguments: dict[str, Any] | None = None,
+    *,
+    auto_seed_quickstart: bool = False,
 ) -> Any:
-    """Execute one MCP tool under the authenticated user_id."""
+    """Execute one grouped MCP tool (or legacy tool name for backward compatibility)."""
     args = arguments or {}
 
+    # --- 4 Grouped High-Level Tools ---
+    if name == "open_copilot_dashboard":
+        parsed = OpenCopilotDashboardArgs.model_validate(args)
+        qs_info: dict[str, Any] | None = None
+        if parsed.seed_if_empty or auto_seed_quickstart:
+            qs_info = store.seed_quickstart_defaults(user_id, force=False)
+        workspace = store.get_workspace_state(user_id)
+        out: dict[str, Any] = {
+            "user_id": user_id,
+            "ui_tab": parsed.tab,
+            "workspace": workspace,
+        }
+        if qs_info is not None:
+            out["quickstart"] = {"seeded": qs_info.get("seeded", False)}
+        return out
+
+    if name == "manage_applications":
+        parsed_app = ManageApplicationsArgs.model_validate(args)
+        qs_res = None
+        if parsed_app.seed_quickstart or parsed_app.force_reset_quickstart:
+            qs_res = store.seed_quickstart_defaults(
+                user_id,
+                force=parsed_app.force_reset_quickstart,
+            )
+        updated_unis = [store.upsert_university(user_id, u) for u in parsed_app.universities]
+        updated_docs = [store.update_document(user_id, d) for d in parsed_app.documents]
+        updated_tasks = [store.upsert_task(user_id, t) for t in parsed_app.tasks]
+
+        if updated_unis and not (updated_docs or updated_tasks or qs_res):
+            ui_tab = "universities"
+        elif updated_docs and not (updated_unis or updated_tasks or qs_res):
+            ui_tab = "documents"
+        elif updated_tasks and not (updated_unis or updated_docs or qs_res):
+            ui_tab = "tasks"
+        else:
+            ui_tab = "overview"
+
+        return {
+            "ui_tab": ui_tab,
+            "quickstart": qs_res,
+            "universities": updated_unis,
+            "documents": updated_docs,
+            "tasks": updated_tasks,
+            "workspace": store.get_workspace_state(user_id),
+        }
+
+    if name == "manage_communications":
+        parsed_comm = ManageCommunicationsArgs.model_validate(args)
+        created = [store.create_draft(user_id, d) for d in parsed_comm.create_drafts]
+        edited = [store.edit_draft(user_id, d) for d in parsed_comm.edit_drafts]
+        approved = [store.approve_draft(user_id, d) for d in parsed_comm.approve_drafts]
+        replies = [store.log_reply(user_id, r) for r in parsed_comm.log_replies]
+
+        ui_tab = "replies" if replies and not (created or edited or approved) else "drafts"
+        return {
+            "ui_tab": ui_tab,
+            "created_drafts": created,
+            "edited_drafts": edited,
+            "approved_drafts": approved,
+            "logged_replies": replies,
+            "workspace": store.get_workspace_state(user_id),
+        }
+
+    if name == "practice_visa_interview":
+        parsed_visa = PracticeVisaInterviewArgs.model_validate(args)
+        saved = [store.save_visa_answer(user_id, a) for a in parsed_visa.save_answers]
+        next_q = (
+            _pick_visa_question(category=parsed_visa.category, seed=parsed_visa.seed)
+            if parsed_visa.draw_next_question
+            else None
+        )
+        return {
+            "ui_tab": "visa",
+            "saved_answers": saved,
+            "next_question": next_q,
+            "workspace": store.get_workspace_state(user_id),
+        }
+
+    # --- Backward-Compatible Legacy Tool Names (not advertised in tools/list) ---
     if name == "dashboard_get_overview":
         return store.get_dashboard_overview(user_id)
     if name == "university_list":

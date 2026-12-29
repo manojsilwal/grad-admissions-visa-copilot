@@ -7,7 +7,7 @@ from typing import Any
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 
 from app.compliance import compliance_router
 from app.config import Settings, get_settings
@@ -28,6 +28,7 @@ PUBLIC_PATHS = {
     "/redoc",
     "/privacy",
     "/terms",
+    "/favicon.ico",
     "/.well-known/oauth-protected-resource",
     "/.well-known/oauth-protected-resource/mcp",
     "/.well-known/oauth-authorization-server",
@@ -260,6 +261,18 @@ def create_app(database_url: str | None = None, settings: Settings | None = None
         store: GradVisaStore = Depends(_get_store),
     ) -> dict[str, Any]:
         return store.delete_user_account(request.state.user_id)
+
+    @app.get("/favicon.ico", include_in_schema=False)
+    async def favicon() -> Response:
+        return Response(status_code=204)
+
+    @app.post("/api/quickstart/seed", tags=["state"])
+    async def api_quickstart_seed(
+        request: Request,
+        force: bool = Query(default=False),
+        store: GradVisaStore = Depends(_get_store),
+    ) -> dict[str, Any]:
+        return store.seed_quickstart_defaults(request.state.user_id, force=force)
 
     @app.get("/", include_in_schema=False)
     @app.get("/dashboard", include_in_schema=False)

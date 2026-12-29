@@ -1,6 +1,6 @@
 # Grad & Visa Remote MCP Server
 
-A globally accessible, multi-user **Streamable HTTP MCP Server** built with FastAPI, PostgreSQL (Azure Entra Managed Identity or standard URL) / SQLite fallback, **built-in OAuth 2.1 (PKCE `S256` + RFC 9728 + RFC 8414 + RFC 7591 DCR + RS256 JWKS)**, and strict per-user tenant isolation. Designed for managing U.S. graduate school admissions and F-1 visa preparation from Gemini Connectors (`+ Custom`), Claude, or any MCP-compatible client.
+A globally accessible, multi-user **Streamable HTTP MCP Server** with an **interactive in-chat MCP App UI** (`ui://grad-visa/command-center.html`, MIME `text/html;profile=mcp-app`), **4 grouped batch tools** (eliminating repetitive approval popups), **Fall 2027 Quickstart Defaults**, **built-in OAuth 2.1 (PKCE `S256` + RFC 9728 + RFC 8414 + RFC 7591 DCR + RS256 JWKS)**, and strict per-user tenant isolation.
 
 ## Live Public Deployment (Azure for Students)
 
@@ -12,44 +12,38 @@ A globally accessible, multi-user **Streamable HTTP MCP Server** built with Fast
 
 See [docs/OAUTH_AND_GEMINI_CONNECT.md](docs/OAUTH_AND_GEMINI_CONNECT.md) for connecting from Gemini Connectors (`+ Custom`).
 
-## Features
+## 4 Grouped MCP Tools (Fewer Popups + Interactive UI)
 
-- **Remote Streamable HTTP MCP Endpoint (`/mcp`):** JSON-RPC 2.0 (`initialize`, `tools/list`, `tools/call`, `ping`, notifications) with optional SSE response mode.
-- **Global Multi-User OAuth 2.1 Compliance (`app/oauth.py`):**
-  - RFC 9728 Protected Resource Metadata (`/.well-known/oauth-protected-resource` & `/mcp` variant) + `WWW-Authenticate` `401` challenge.
-  - RFC 8414 / OIDC Discovery (`/.well-known/oauth-authorization-server` & `/.well-known/openid-configuration`).
-  - RFC 7591 Dynamic Client Registration (`/oauth/register`) enforcing strict HTTPS/localhost redirect URIs.
-  - Mandatory PKCE `S256`, CSRF-protected Sign In / Sign Up (`scrypt`), explicit consent, RS256 JWTs (`/oauth/jwks`), rotating refresh tokens with family replay protection, and RFC 7009 revocation (`/oauth/revoke`).
-  - Pre-seeded public Gemini client (`gemini-connector-default`) for `https://vertexaisearch.cloud.google.com/oauth-redirect`.
-- **Privacy & Security Compliance (`app/compliance.py` & `app/main.py`):**
-  - Public `/privacy` and `/terms` pages.
-  - Per-user data export (`GET /api/state/export`), workspace erasure (`DELETE /api/account/data`), and full account deletion (`DELETE /api/account`).
-  - Security headers (`HSTS`, `nosniff`, `DENY`, `no-referrer`, `no-store`), spec-compliant CORS, and per-IP OAuth rate limiting.
-- **Strict Per-User Tenant Isolation (`app/db.py`):** Every table is scoped by authenticated `user_id` with automatic timestamped `activity_history` logging on every mutation. Supports SQLite, PostgreSQL URLs, and passwordless Azure Database for PostgreSQL via Entra Managed Identity (`POSTGRES_AZURE_IAM_AUTH=true`).
-- **15 MCP Tools (`app/tools.py`):**
-  - Overview: `dashboard_get_overview`
-  - Universities: `university_list`, `university_upsert`
-  - Email Drafts (Human-in-the-loop gated): `draft_create`, `draft_edit`, `draft_approve` (marks approved/ready **without** silently sending email; editing resets approval)
-  - Documents: `document_list`, `document_update`
-  - Incoming Replies: `reply_log`, `reply_list`
-  - Future Tasks: `task_list`, `task_upsert`
-  - Audit Log: `history_list`
-  - F-1 Visa Mock Prep: `visa_mock_question`, `visa_answer_save`
-- **Interactive Dashboard & Portable Skill:** `web/dashboard.html` served at `/` (with browser PKCE sign-in, copyable MCP URL, JSON backup/restore, and data deletion) plus clean `skill/SKILL.md`.
+All 4 tools point to `_meta.ui.resourceUri = "ui://grad-visa/command-center.html"` and return concise text summaries plus full `structuredContent.workspace` for instant inline rendering across 8 interactive tabs (**Overview**, **Universities**, **Email Drafts**, **Documents**, **Replies**, **Tasks**, **F-1 Visa Prep**, **History**):
 
-## Quickstart (Local)
+1. **`open_copilot_dashboard`** *(read-only, `aux_pane` + `global` entrypoints)* — opens the interactive Command Center hydrated in a single call.
+2. **`manage_applications`** *(batched)* — optionally seeds Fall 2027 quickstart defaults, adds/updates universities, updates split Admissions/Visa documents, and updates future tasks in **one single call**.
+3. **`manage_communications`** *(batched)* — creates drafts, edits drafts (resetting approval), approves drafts via the human-in-the-loop gate (`sent: false`; never sends email externally), and logs incoming replies in **one single call**.
+4. **`practice_visa_interview`** *(batched)* — saves F-1 visa mock interview answers (with readiness score 1–5) and/or draws the next timed 30–45s practice question.
+
+## Fall 2027 Quickstart Defaults
+
+New accounts automatically receive zero-PII starter data when `AUTO_SEED_QUICKSTART=true` (and existing accounts can click **Load Quickstart** anytime):
+- **9 Fall 2027 target schools** (flagging Purdue & UGA Dec 1, 2026 priority funding cutoffs and Jan 15, 2027 milestones)
+- **3 starter email drafts** (faculty cold email, recommender LOR outreach, admissions funding inquiry — all `status="draft"`)
+- **13 split documents** (6 Admissions packet + 7 F-1 Visa packet)
+- **5 prioritized future tasks**
+- **1 sample incoming reply triage entry**
+- **2 starter F-1 visa mock Q&As** (`program_fit` & `funding`)
+
+## Build & Run Locally
 
 ```bash
+# Optional: rebuild single-file MCP App UI bundle
+cd frontend && npm install && npm run build && cd ..
+
+# Run server
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
 cp .env.example .env
 uvicorn app.main:app --reload --port 8080
 ```
-
-- Health check: `http://localhost:8080/health`
-- Dashboard UI: `http://localhost:8080/`
-- MCP endpoint: `http://localhost:8080/mcp`
 
 ## Run Tests
 
@@ -61,7 +55,7 @@ uvicorn app.main:app --reload --port 8080
 
 - **Resource Group:** `rg-gradvisa-student-northcentralus` (`northcentralus`)
 - **Container Apps Environment:** `gradvisa-env` (Consumption, scale-to-zero enabled)
-- **Container App:** `grad-visa-mcp` (HTTPS-only external ingress, port `8080`, `0.25 vCPU`, `0.5 GiB RAM`, `min-replicas 0`, `max-replicas 3`)
-- **Registry:** `ttstudentacr1d00.azurecr.io/grad-visa-mcp:v1` (`AcrPull` via `grad-visa-mcp-id`)
-- **Database:** Dedicated `grad_visa_mcp` database on `tradetalk-student-pg-1d00.postgres.database.azure.com` owned exclusively by Entra Managed Identity `grad-visa-mcp-id` (zero access to other databases; password auth disabled)
+- **Container App:** `grad-visa-mcp` (`v0.3.0`, HTTPS-only external ingress, port `8080`, `AUTO_SEED_QUICKSTART=true`)
+- **Registry:** `ttstudentacr1d00.azurecr.io/grad-visa-mcp:v2` (`AcrPull` via `grad-visa-mcp-id`)
+- **Database:** Dedicated `grad_visa_mcp` database on `tradetalk-student-pg-1d00.postgres.database.azure.com` owned exclusively by Entra Managed Identity `grad-visa-mcp-id`
 - **Secrets:** RSA-2048 signing key stored only in Azure Container App secret `oauth-signing-key`

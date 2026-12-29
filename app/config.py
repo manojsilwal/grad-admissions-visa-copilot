@@ -33,7 +33,7 @@ def _parse_pem(value: str | None) -> str:
 @dataclass(frozen=True)
 class Settings:
     app_name: str = field(default_factory=lambda: os.getenv("APP_NAME", "Grad & Visa Remote MCP Server"))
-    app_version: str = field(default_factory=lambda: os.getenv("APP_VERSION", "0.2.0"))
+    app_version: str = field(default_factory=lambda: os.getenv("APP_VERSION", "0.3.0"))
     public_base_url: str = field(
         default_factory=lambda: os.getenv("PUBLIC_BASE_URL", "").strip().rstrip("/")
     )
@@ -77,6 +77,9 @@ class Settings:
     )
     oauth_allow_signup: bool = field(
         default_factory=lambda: _parse_bool(os.getenv("OAUTH_ALLOW_SIGNUP"), default=True)
+    )
+    auto_seed_quickstart: bool = field(
+        default_factory=lambda: _parse_bool(os.getenv("AUTO_SEED_QUICKSTART"), default=False)
     )
 
     # Optional external OAuth / OIDC JWT Validation

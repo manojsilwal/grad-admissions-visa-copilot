@@ -1527,3 +1527,332 @@ class GradVisaStore:
             "account_deleted": account_deleted,
             "deleted_counts": deleted,
         }
+
+    # --- Workspace Hydration & Fall 2027 Quickstart Defaults ---
+
+    def get_workspace_state(self, user_id: str) -> dict[str, Any]:
+        """Return full tenant-isolated overview + tables for instant MCP App UI hydration."""
+        overview = self.get_dashboard_overview(user_id)
+        exported = self.export_state(user_id)
+        return {
+            "user_id": user_id,
+            "generated_at": overview["generated_at"],
+            "overview": overview,
+            "tables": exported["tables"],
+        }
+
+    def seed_quickstart_defaults(self, user_id: str, force: bool = False) -> dict[str, Any]:
+        """Idempotently populate zero-PII Fall 2027 quickstart defaults for a user."""
+        p = self._ph()
+        if not force:
+            with self._connect() as conn:
+                cur = conn.cursor()
+                cur.execute(
+                    f"SELECT COUNT(*) AS cnt FROM universities WHERE user_id = {p}",
+                    (user_id,),
+                )
+                if int(cur.fetchone()["cnt"]) > 0:
+                    return {
+                        "seeded": False,
+                        "reason": "workspace_already_has_data",
+                        "overview": self.get_dashboard_overview(user_id),
+                    }
+        else:
+            self.delete_user_data(user_id)
+
+        now = utc_now_iso()
+        uni_specs = [
+            (
+                "Purdue University",
+                "MS Computer Science",
+                "prep",
+                "priority_cutoff_alert",
+                "2026-12-01",
+                "2027-01-15",
+                "TA/RA funding priority closes Dec 1",
+                "https://www.purdue.edu/gradschool/",
+                "Priority funding cutoff Dec 1, 2026. Final milestone Jan 15, 2027.",
+            ),
+            (
+                "University of Georgia (UGA)",
+                "MS Computer Science",
+                "prep",
+                "priority_cutoff_alert",
+                "2026-12-01",
+                "2027-01-15",
+                "Assistantship priority closes Dec 1",
+                "https://grad.uga.edu/",
+                "Verify assistantship priority cutoff Dec 1, 2026.",
+            ),
+            (
+                "University of Illinois Urbana-Champaign (UIUC)",
+                "MS Computer Science",
+                "prep",
+                "researching",
+                "2026-12-15",
+                "2027-01-15",
+                "Competitive RA/TA support",
+                "https://grad.illinois.edu/",
+                "Highlight systems/AI research alignment in SOP.",
+            ),
+            (
+                "University of Wisconsin–Madison",
+                "MS Computer Science",
+                "prep",
+                "researching",
+                "2026-12-15",
+                "2027-01-15",
+                "TA/PA funding review",
+                "https://grad.wisc.edu/",
+                "Check faculty labs accepting MS researchers.",
+            ),
+            (
+                "North Carolina State University (NCSU)",
+                "MS Computer Science",
+                "prep",
+                "researching",
+                "2026-12-15",
+                "2027-01-15",
+                "Department fellowships & TA",
+                "https://grad.ncsu.edu/",
+                "Prepare concise project summary for faculty outreach.",
+            ),
+            (
+                "Arizona State University (ASU)",
+                "MS Computer Science",
+                "prep",
+                "researching",
+                "2026-12-01",
+                "2027-01-15",
+                "Merit & RA opportunities",
+                "https://admission.asu.edu/graduate",
+                "Early review improves merit scholarship chances.",
+            ),
+            (
+                "University of Minnesota Twin Cities",
+                "MS Computer Science",
+                "prep",
+                "researching",
+                "2026-12-15",
+                "2027-01-15",
+                "TA/RA support available",
+                "https://grad.umn.edu/",
+                "Shortlist 2 faculty advisors before sending cold email.",
+            ),
+            (
+                "University of Colorado Boulder",
+                "MS Computer Science",
+                "prep",
+                "researching",
+                "2026-12-15",
+                "2027-01-15",
+                "Research-based MS funding",
+                "https://www.colorado.edu/graduateschool/",
+                "Confirm thesis vs coursework track deadlines.",
+            ),
+            (
+                "University of Texas at Dallas (UTD)",
+                "MS Computer Science",
+                "prep",
+                "researching",
+                "2027-01-15",
+                "2027-05-01",
+                "Scholarship priority Jan 15",
+                "https://graduate.utdallas.edu/",
+                "Jan 15 priority scholarship milestone.",
+            ),
+        ]
+
+        doc_specs = [
+            # Admissions packet (6)
+            ("Academic CV (2-page research format)", "admissions", "in_progress", "Include GPA, projects, publications, and skills."),
+            ("Statement of Purpose (Tailored per program)", "admissions", "in_progress", "Align research goals cleanly with F-1 visa story."),
+            ("Combined Academic Transcripts PDF", "admissions", "ready", "Unofficial combined PDF for portal uploads."),
+            ("Official English Test Scores (IELTS/TOEFL)", "admissions", "in_progress", "Schedule official ETS/IELTS score sends early."),
+            ("3 Letters of Recommendation (LORs)", "admissions", "missing", "Send packet & Nov 25 reminder to recommenders."),
+            ("GitHub / Research Portfolio Summary", "admissions", "ready", "Public links only; no private credentials."),
+            # F-1 Visa packet (7)
+            ("Official Admission & Funding Letter", "visa", "missing", "Save PDF showing program dates and assistantship terms."),
+            ("Form I-20 (Verify SEVIS ID & Dates)", "visa", "missing", "Verify spelling matches passport exactly."),
+            ("SEVIS I-901 Fee Payment Receipt", "visa", "missing", "Print confirmation receipt for visa interview."),
+            ("DS-160 Confirmation Page", "visa", "missing", "Keep barcode confirmation; do not store ID numbers in notes."),
+            ("Valid Passport (6+ Months Validity)", "visa", "ready", "Confirm validity extends 6+ months past entry date."),
+            ("Financial Sponsorship & Bank Support Letters", "visa", "missing", "Keep originals offline; never paste account numbers here."),
+            ("Original Academic Transcripts & Certificates", "visa", "ready", "Folder ready for consular interview."),
+        ]
+
+        with self._connect() as conn:
+            cur = conn.cursor()
+            uni_ids: list[str] = []
+            for name, program, phase, status, prio_dl, final_dl, funding, portal, notes in uni_specs:
+                uid = new_id("uni")
+                uni_ids.append(uid)
+                cur.execute(
+                    f"""
+                    INSERT INTO universities
+                        (id, user_id, name, program, term, phase, status, priority_deadline,
+                         final_deadline, funding_signal, portal_url, notes, created_at, updated_at)
+                    VALUES ({p}, {p}, {p}, {p}, 'Fall 2027', {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p})
+                    """,
+                    (uid, user_id, name, program, phase, status, prio_dl, final_dl, funding, portal, notes, now, now),
+                )
+            purdue_id = uni_ids[0]
+
+            draft_specs = [
+                (
+                    purdue_id,
+                    "[Faculty Advisor Name]",
+                    "professor",
+                    "Prospective Fall 2027 MS CS Applicant — Research Inquiry",
+                    (
+                        "Dear Professor [Last Name],\n\n"
+                        "I am preparing my application for Purdue University's Fall 2027 MS in Computer Science "
+                        "program and closely read your recent work on [specific paper/lab topic].\n\n"
+                        "During my undergraduate studies, I worked on [1–2 sentence project summary + concrete result]. "
+                        "I would be excited to contribute to similar problems in your group.\n\n"
+                        "Are you planning to advise incoming MS students or offer RA support for Fall 2027? "
+                        "I have attached my 2-page CV for your convenience.\n\n"
+                        "Best regards,\n[Your Name]"
+                    ),
+                    "Attach 2-page Academic CV PDF before manual send.",
+                ),
+                (
+                    purdue_id,
+                    "[Recommender Name]",
+                    "recommender",
+                    "LOR Request for Fall 2027 MS Applications (Priority Cutoff: Dec 1)",
+                    (
+                        "Dear Professor [Last Name],\n\n"
+                        "I am applying to MS in Computer Science programs for Fall 2027, with priority funding "
+                        "deadlines starting December 1, 2026 (Purdue & UGA) and main milestones on January 15, 2027.\n\n"
+                        "Would you be willing to write a strong letter of recommendation on my behalf? "
+                        "If yes, I can share my updated CV, SOP draft, transcript summary, and exact portal links right away.\n\n"
+                        "Thank you very much for your guidance and time.\n\n"
+                        "Best regards,\n[Your Name]"
+                    ),
+                    "Attach CV, SOP draft, and target deadline table.",
+                ),
+                (
+                    purdue_id,
+                    "Graduate Admissions Committee",
+                    "admissions",
+                    "Fall 2027 MS CS Priority Funding Deadline & Assistantship Inquiry",
+                    (
+                        "Hello Graduate Admissions Team,\n\n"
+                        "I am preparing my Fall 2027 MS in Computer Science application and wanted to confirm "
+                        "whether December 1, 2026 is the strict cutoff for priority TA/RA funding consideration, "
+                        "and whether recommendation letters and official English scores may arrive shortly after submission.\n\n"
+                        "Thank you for your help.\n\n"
+                        "Sincerely,\n[Your Name]"
+                    ),
+                    "No attachment required.",
+                ),
+            ]
+            for u_id, r_name, r_role, subj, body, attach in draft_specs:
+                did = new_id("drf")
+                cur.execute(
+                    f"""
+                    INSERT INTO email_drafts
+                        (id, user_id, university_id, recipient_name, recipient_role, subject, body,
+                         attachment_reminder, status, approved_at, reviewer_note, created_at, updated_at)
+                    VALUES ({p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, 'draft', NULL, '', {p}, {p})
+                    """,
+                    (did, user_id, u_id, r_name, r_role, subj, body, attach, now, now),
+                )
+
+            for title, bucket, status, notes in doc_specs:
+                doc_id = new_id("doc")
+                cur.execute(
+                    f"""
+                    INSERT INTO documents
+                        (id, user_id, university_id, title, bucket, status, file_ref, notes, created_at, updated_at)
+                    VALUES ({p}, {p}, NULL, {p}, {p}, {p}, '', {p}, {p}, {p})
+                    """,
+                    (doc_id, user_id, title, bucket, status, notes, now, now),
+                )
+
+            task_specs = [
+                (purdue_id, "Verify Purdue & UGA Dec 1 priority funding cutoffs", "prep", "2026-11-10", "high", "open", "Check official program sites before locking submission order."),
+                (None, "Send recommender LOR packets with Nov 25 target", "outreach", "2026-11-05", "high", "open", "Include CV, SOP outline, and portal links."),
+                (None, "Finalize 2-page Academic CV & tailored SOP draft", "prep", "2026-11-15", "high", "in_progress", "Keep SOP and F-1 visa story aligned."),
+                (purdue_id, "Approve & send tailored professor outreach drafts", "outreach", "2026-11-20", "medium", "open", "Review each draft and send manually; set 7–10 day follow-up."),
+                (None, "Practice 10 timed F-1 visa mock Q&As (30–45s each)", "visa", "2027-04-15", "low", "open", "Cover program fit, funding, and home-country ties."),
+            ]
+            for u_id, title, phase, due, prio, status, notes in task_specs:
+                tid = new_id("tsk")
+                cur.execute(
+                    f"""
+                    INSERT INTO future_tasks
+                        (id, user_id, university_id, title, phase, due_date, priority, status, notes, created_at, updated_at)
+                    VALUES ({p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p})
+                    """,
+                    (tid, user_id, u_id, title, phase, due, prio, status, notes, now, now),
+                )
+
+            rep_id = new_id("rep")
+            cur.execute(
+                f"""
+                INSERT INTO incoming_replies
+                    (id, user_id, university_id, sender_name, sender_role, subject,
+                     summary, sentiment, next_step, received_at, created_at)
+                VALUES ({p}, {p}, {p}, 'Sample Faculty Advisor (Template)', 'professor',
+                        'Re: Prospective Fall 2027 MS CS Applicant',
+                        'Sample triage entry: interested in applicant background; requested CV and link to recent project before Dec 1 review.',
+                        'positive', 'Replace with real replies as they arrive; draft concise follow-up for approval.', {p}, {p})
+                """,
+                (rep_id, user_id, purdue_id, now, now),
+            )
+
+            visa_specs = [
+                (
+                    "program_fit",
+                    "Why did you choose this specific university and graduate program?",
+                    "Draft your 30–45s answer naming 2 courses, 1 faculty lab, and your career goal.",
+                    "I chose [University]'s MS in Computer Science because of its [course/lab focus], which builds directly on my undergraduate work in [field] and prepares me for a role in [specific industry role] back home.",
+                    "Keep it concise, concrete, and aligned with your SOP.",
+                    4,
+                ),
+                (
+                    "funding",
+                    "Who is funding your education and living expenses?",
+                    "State exact funding sources (assistantship/savings/sponsor) matching your I-20.",
+                    "My program is funded through [family savings / graduate assistantship / education loan], covering tuition and living costs shown on my Form I-20 without needing unauthorized off-campus work.",
+                    "Match figures directly to your sponsor letter and I-20.",
+                    4,
+                ),
+            ]
+            for cat, q, ua, ra, crit, score in visa_specs:
+                vid = new_id("vqa")
+                cur.execute(
+                    f"""
+                    INSERT INTO visa_qa_sessions
+                        (id, user_id, category, question, user_answer, refined_answer,
+                         critique, readiness_score, created_at, updated_at)
+                    VALUES ({p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p})
+                    """,
+                    (vid, user_id, cat, q, ua, ra, crit, score, now, now),
+                )
+
+            counts = {
+                "universities": len(uni_specs),
+                "email_drafts": len(draft_specs),
+                "documents": len(doc_specs),
+                "future_tasks": len(task_specs),
+                "incoming_replies": 1,
+                "visa_qa_sessions": len(visa_specs),
+            }
+            self._log_activity(
+                cur,
+                user_id,
+                "quickstart",
+                "fall-2027",
+                "seeded",
+                "Seeded Fall 2027 quickstart defaults (9 schools, 3 drafts, 13 docs, 5 tasks, 1 reply template, 2 visa Q&As)",
+                {"counts": counts, "force": force},
+            )
+
+        return {
+            "seeded": True,
+            "counts": counts,
+            "overview": self.get_dashboard_overview(user_id),
+        }

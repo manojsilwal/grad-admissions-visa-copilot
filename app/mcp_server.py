@@ -1,9 +1,10 @@
-"""Streamable HTTP MCP server handler (JSON-RPC 2.0) compatible with Gemini Connectors."""
+"""Streamable HTTP MCP server handler (JSON-RPC 2.0) with MCP Apps UI resource support."""
 
 from __future__ import annotations
 
 import json
 import uuid
+from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Request, Response
@@ -12,9 +13,17 @@ from pydantic import ValidationError
 
 from app.config import get_settings
 from app.db import GradVisaStore
-from app.tools import TOOL_DEFINITIONS, dispatch_tool
+from app.tools import (
+    MCP_APP_MIME,
+    MCP_APP_URI,
+    TOOL_DEFINITIONS,
+    dispatch_tool,
+    summarize_tool_output,
+)
 
 SUPPORTED_PROTOCOL_VERSION = "2025-03-26"
+BASE_DIR = Path(__file__).resolve().parent.parent
+MCP_APP_HTML_PATH = BASE_DIR / "web" / "mcp_app.html"
 
 router = APIRouter(tags=["mcp"])
 
@@ -28,6 +37,19 @@ def _jsonrpc_error(req_id: Any, code: int, message: str, data: Any = None) -> di
     if data is not None:
         err["data"] = data
     return {"jsonrpc": "2.0", "id": req_id, "error": err}
+
+
+def _resource_meta() -> dict[str, Any]:
+    return {
+        "ui": {"prefersBorder": True},
+        "com.google.antigravity/ui": {"scrollable": False},
+    }
+
+
+def _read_mcp_app_html() -> str:
+    if not MCP_APP_HTML_PATH.exists():
+        raise FileNotFoundError(f"MCP App bundle not found at {MCP_APP_HTML_PATH}")
+    return MCP_APP_HTML_PATH.read_text(encoding="utf-8")
 
 
 def handle_mcp_message(
@@ -58,7 +80,15 @@ def handle_mcp_message(
             req_id,
             {
                 "protocolVersion": client_version or SUPPORTED_PROTOCOL_VERSION,
-                "capabilities": {"tools": {"listChanged": False}},
+                "capabilities": {
+                    "tools": {"listChanged": False},
+                    "resources": {"listChanged": False},
+                    "extensions": {
+                        "io.modelcontextprotocol/ui": {
+                            "mimeTypes": [MCP_APP_MIME],
+                        }
+                    },
+                },
                 "serverInfo": {
                     "name": settings.app_name,
                     "version": settings.app_version,
@@ -72,6 +102,44 @@ def handle_mcp_message(
     if method == "tools/list":
         return _jsonrpc_result(req_id, {"tools": TOOL_DEFINITIONS})
 
+    if method == "resources/list":
+        return _jsonrpc_result(
+            req_id,
+            {
+                "resources": [
+                    {
+                        "uri": MCP_APP_URI,
+                        "name": "Grad & Visa Command Center",
+                        "description": "Interactive 8-tab command center for graduate admissions, approval-gated drafts, split docs, tasks, and F-1 visa prep.",
+                        "mimeType": MCP_APP_MIME,
+                        "_meta": _resource_meta(),
+                    }
+                ]
+            },
+        )
+
+    if method == "resources/read":
+        uri = params.get("uri") if isinstance(params, dict) else None
+        if uri != MCP_APP_URI:
+            return _jsonrpc_error(req_id, -32602, f"Unknown resource URI: {uri}")
+        try:
+            html_text = _read_mcp_app_html()
+        except FileNotFoundError as exc:
+            return _jsonrpc_error(req_id, -32603, str(exc))
+        return _jsonrpc_result(
+            req_id,
+            {
+                "contents": [
+                    {
+                        "uri": MCP_APP_URI,
+                        "mimeType": MCP_APP_MIME,
+                        "text": html_text,
+                        "_meta": _resource_meta(),
+                    }
+                ]
+            },
+        )
+
     if method == "tools/call":
         if not isinstance(params, dict):
             return _jsonrpc_error(req_id, -32602, "Invalid params for tools/call")
@@ -80,16 +148,19 @@ def handle_mcp_message(
         if not isinstance(tool_name, str) or not isinstance(arguments, dict):
             return _jsonrpc_error(req_id, -32602, "Expected string 'name' and object 'arguments'")
         try:
-            output = dispatch_tool(store, user_id, tool_name, arguments)
+            output = dispatch_tool(
+                store,
+                user_id,
+                tool_name,
+                arguments,
+                auto_seed_quickstart=settings.auto_seed_quickstart,
+            )
+            summary = summarize_tool_output(tool_name, output)
+            text_payload = summary if summary is not None else json.dumps(output, indent=2, ensure_ascii=False)
             return _jsonrpc_result(
                 req_id,
                 {
-                    "content": [
-                        {
-                            "type": "text",
-                            "text": json.dumps(output, indent=2, ensure_ascii=False),
-                        }
-                    ],
+                    "content": [{"type": "text", "text": text_payload}],
                     "structuredContent": output,
                     "isError": False,
                 },
@@ -178,6 +249,7 @@ async def mcp_get(request: Request) -> JSONResponse:
             "endpoint": "/mcp",
             "protocolVersion": SUPPORTED_PROTOCOL_VERSION,
             "toolCount": len(TOOL_DEFINITIONS),
+            "uiResource": MCP_APP_URI,
             "tenantUserId": request.state.user_id,
         }
     )

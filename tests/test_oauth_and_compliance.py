@@ -222,7 +222,7 @@ class TestOAuthAndCompliance(unittest.TestCase):
         headers_a = {"Authorization": f"Bearer {tok_a['access_token']}"}
         headers_b = {"Authorization": f"Bearer {tok_b['access_token']}"}
 
-        # Alice creates a university via /mcp
+        # Wait: legacy tool names remain callable via dispatch_tool for backward compatibility
         init_res = self.client.post(
             "/mcp",
             headers=headers_a,
@@ -235,7 +235,7 @@ class TestOAuthAndCompliance(unittest.TestCase):
             headers=headers_a,
             json={"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
         )
-        self.assertEqual(len(tools_res.json()["result"]["tools"]), 15)
+        self.assertEqual(len(tools_res.json()["result"]["tools"]), 4)
 
         add_a = self.client.post(
             "/mcp",

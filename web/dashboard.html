@@ -156,6 +156,7 @@
     <div class="controls">
       <button type="button" id="oauthSignInBtn">Sign In / Sign Up (OAuth)</button>
       <input type="password" id="bearerToken" placeholder="Optional Bearer token" />
+      <button type="button" class="btn-secondary" id="quickstartBtn">Load Quickstart Defaults</button>
       <button type="button" class="btn-secondary" id="loadApiBtn">Refresh</button>
       <label class="file-btn btn-secondary" for="snapshotFile">Load JSON</label>
       <input type="file" id="snapshotFile" accept="application/json,.json" />
@@ -452,7 +453,30 @@
       }
     }
 
+    async function loadQuickstartDefaults() {
+      const token = getActiveToken();
+      if (!token) {
+        document.getElementById("statusLine").textContent = "Sign in first to load quickstart defaults.";
+        return;
+      }
+      document.getElementById("statusLine").textContent = "Loading Fall 2027 quickstart defaults...";
+      const res = await fetch("/api/quickstart/seed", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        document.getElementById("statusLine").textContent = data.seeded
+          ? "Loaded Fall 2027 quickstart defaults."
+          : "Workspace already has data; nothing overwritten.";
+        await loadFromApi();
+      } else {
+        document.getElementById("statusLine").textContent = `Quickstart failed (HTTP ${res.status}).`;
+      }
+    }
+
     document.getElementById("oauthSignInBtn").addEventListener("click", startOAuthPkce);
+    document.getElementById("quickstartBtn").addEventListener("click", loadQuickstartDefaults);
     document.getElementById("loadApiBtn").addEventListener("click", loadFromApi);
     document.getElementById("deleteDataBtn").addEventListener("click", deleteMyData);
     document.getElementById("copyMcpBtn").addEventListener("click", async () => {

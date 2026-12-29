@@ -24,15 +24,13 @@ This server exposes a globally reachable, multi-user **Streamable HTTP MCP** end
        - **Redirect URI:** `https://vertexaisearch.cloud.google.com/oauth-redirect`
        - **Scopes:** `mcp:read mcp:write`
 3. When prompted, click **Create Account** (with your email & a 10+ character password) or **Sign In**, review the requested scopes, and click **Authorize & Connect**.
-4. Gemini discovers all **15 isolated per-user tools**:
-   - `dashboard_get_overview`
-   - `university_list`, `university_upsert`
-   - `draft_create`, `draft_edit`, `draft_approve`
-   - `document_list`, `document_update`
-   - `reply_log`, `reply_list`
-   - `task_list`, `task_upsert`
-   - `history_list`
-   - `visa_mock_question`, `visa_answer_save`
+4. Gemini discovers the **4 grouped interactive MCP tools** (all backed by the inline MCP App UI `ui://grad-visa/command-center.html`, MIME `text/html;profile=mcp-app`):
+   - `open_copilot_dashboard` *(read-only, opens the 8-tab Command Center UI)*
+   - `manage_applications` *(batched: Fall 2027 quickstart defaults, universities, documents, tasks)*
+   - `manage_communications` *(batched: draft create/edit/approve with `sent: false`, incoming replies)*
+   - `practice_visa_interview` *(batched: draw timed 30–45s F-1 visa question & save readiness-scored answers)*
+
+> **Tip:** If you connected an earlier server version, toggle the connector off/on or reconnect in Gemini Connectors so Gemini refreshes the cached 4-tool list and `ui://` resource metadata.
 
 ## 2. OAuth 2.1 Compliance Endpoints
 
