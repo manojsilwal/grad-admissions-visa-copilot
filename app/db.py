@@ -6,6 +6,8 @@ timestamped entry to `activity_history` inside the same database transaction.
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import json
 import os
 import sqlite3
@@ -15,6 +17,7 @@ import urllib.parse
 import urllib.request
 import uuid
 from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Iterator
@@ -32,6 +35,10 @@ from app.models import (
     UniversityUpsert,
     VisaAnswerSave,
 )
+
+
+# Where the current mutation originates: "web" (REST/dashboard) or "gemini" (MCP /mcp endpoint).
+activity_source: ContextVar[str] = ContextVar("activity_source", default="web")
 
 
 def utc_now_iso() -> str:
@@ -87,6 +94,8 @@ CREATE TABLE IF NOT EXISTS documents (
     status TEXT NOT NULL DEFAULT 'missing',
     file_ref TEXT NOT NULL DEFAULT '',
     notes TEXT NOT NULL DEFAULT '',
+    requirement_level TEXT NOT NULL DEFAULT 'required',
+    category TEXT NOT NULL DEFAULT 'general',
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
@@ -230,6 +239,22 @@ CREATE TABLE IF NOT EXISTS oauth_revoked_jtis (
     expires_at BIGINT NOT NULL,
     revoked_at BIGINT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS uploaded_files (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    document_id TEXT,
+    filename TEXT NOT NULL,
+    content_type TEXT NOT NULL,
+    size_bytes INTEGER NOT NULL,
+    sha256 TEXT NOT NULL,
+    content_b64 TEXT NOT NULL,
+    extracted_text TEXT NOT NULL DEFAULT '',
+    extraction_note TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_uploaded_files_user ON uploaded_files(user_id, created_at DESC);
 """
 
 
@@ -309,6 +334,11 @@ STUDENT_PROFILE_MIGRATION_COLUMNS: tuple[tuple[str, str], ...] = (
     ("target_us_program", "TEXT NOT NULL DEFAULT ''"),
     ("intake_season", "TEXT NOT NULL DEFAULT 'auto'"),
     ("undergrad_doc_readiness_json", "TEXT NOT NULL DEFAULT '{}'"),
+)
+
+DOCUMENT_MIGRATION_COLUMNS: tuple[tuple[str, str], ...] = (
+    ("requirement_level", "TEXT NOT NULL DEFAULT 'required'"),
+    ("category", "TEXT NOT NULL DEFAULT 'general'"),
 )
 
 
@@ -598,8 +628,9 @@ class GradVisaStore:
             "entity_id": entity_id,
             "action": action,
             "summary": summary,
-            "metadata_json": json.dumps(metadata or {}, ensure_ascii=False),
-            "created_at": utc_now_iso(),
+            "metadata_json": json.dumps({**(metadata or {}), "source": activity_source.get()}, ensure_ascii=False),
+            # Microsecond precision keeps the audit trail strictly ordered within one second.
+            "created_at": datetime.now(timezone.utc).isoformat(),
         }
         cur.execute(
             f"""
@@ -629,7 +660,21 @@ class GradVisaStore:
                 for stmt in [s.strip() for s in SQLITE_SCHEMA.split(";") if s.strip()]:
                     cur.execute(stmt)
             self._ensure_profile_columns(conn)
+            self._ensure_document_columns(conn)
         self._seed_default_oauth_client()
+
+    def _ensure_document_columns(self, conn: Any) -> None:
+        """Idempotently migrate documents table to include requirement_level & category."""
+        cur = conn.cursor()
+        if self.backend == "sqlite":
+            cur.execute("PRAGMA table_info(documents)")
+            existing = {str(row["name"]) for row in cur.fetchall()}
+            for col_name, col_spec in DOCUMENT_MIGRATION_COLUMNS:
+                if col_name not in existing:
+                    cur.execute(f"ALTER TABLE documents ADD COLUMN {col_name} {col_spec}")
+        else:
+            for col_name, col_spec in DOCUMENT_MIGRATION_COLUMNS:
+                cur.execute(f"ALTER TABLE documents ADD COLUMN IF NOT EXISTS {col_name} {col_spec}")
 
     def _ensure_profile_columns(self, conn: Any) -> None:
         """Idempotently migrate v0.4.0 student_profile tables to v0.5.0 without data loss."""
@@ -852,7 +897,11 @@ class GradVisaStore:
                 f"SELECT * FROM universities WHERE id = {p} AND user_id = {p}",
                 (uni_id, user_id),
             )
-            return self._row_to_dict(cur.fetchone())
+            saved_uni = self._row_to_dict(cur.fetchone())
+
+        if action == "created" and payload.generate_requirements:
+            self.ensure_university_documents(user_id, uni_id)
+        return saved_uni
 
     # --- Email Drafts (Human-in-the-loop gated) ---
 
@@ -1042,7 +1091,8 @@ class GradVisaStore:
                     f"""
                     UPDATE documents
                     SET university_id = {p}, title = {p}, bucket = {p}, status = {p},
-                        file_ref = {p}, notes = {p}, updated_at = {p}
+                        file_ref = {p}, notes = {p}, requirement_level = {p}, category = {p},
+                        updated_at = {p}
                     WHERE id = {p} AND user_id = {p}
                     """,
                     (
@@ -1052,6 +1102,8 @@ class GradVisaStore:
                         payload.status,
                         payload.file_ref,
                         payload.notes,
+                        payload.requirement_level,
+                        payload.category,
                         now,
                         doc_id,
                         user_id,
@@ -1062,8 +1114,9 @@ class GradVisaStore:
                 cur.execute(
                     f"""
                     INSERT INTO documents
-                        (id, user_id, university_id, title, bucket, status, file_ref, notes, created_at, updated_at)
-                    VALUES ({p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p})
+                        (id, user_id, university_id, title, bucket, status, file_ref, notes,
+                         requirement_level, category, created_at, updated_at)
+                    VALUES ({p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p})
                     """,
                     (
                         doc_id,
@@ -1074,6 +1127,8 @@ class GradVisaStore:
                         payload.status,
                         payload.file_ref,
                         payload.notes,
+                        payload.requirement_level,
+                        payload.category,
                         now,
                         now,
                     ),
@@ -1729,6 +1784,8 @@ class GradVisaStore:
             for table in TABLE_NAMES:
                 cur.execute(f"DELETE FROM {table} WHERE user_id = {p}", (user_id,))
                 deleted[table] = int(cur.rowcount or 0)
+            cur.execute(f"DELETE FROM uploaded_files WHERE user_id = {p}", (user_id,))
+            deleted["uploaded_files"] = int(cur.rowcount or 0)
         return deleted
 
     def delete_user_account(self, user_id: str) -> dict[str, Any]:
@@ -1740,6 +1797,8 @@ class GradVisaStore:
             for table in TABLE_NAMES:
                 cur.execute(f"DELETE FROM {table} WHERE user_id = {p}", (user_id,))
                 deleted[table] = int(cur.rowcount or 0)
+            cur.execute(f"DELETE FROM uploaded_files WHERE user_id = {p}", (user_id,))
+            deleted["uploaded_files"] = int(cur.rowcount or 0)
             cur.execute(f"DELETE FROM oauth_auth_codes WHERE user_id = {p}", (user_id,))
             deleted["oauth_auth_codes"] = int(cur.rowcount or 0)
             cur.execute(f"DELETE FROM oauth_refresh_tokens WHERE user_id = {p}", (user_id,))
@@ -1903,19 +1962,332 @@ class GradVisaStore:
             cur.execute(f"SELECT * FROM student_profile WHERE user_id = {p}", (user_id,))
             return self._hydrate_profile(cur.fetchone())
 
+    # --- Uploaded Files (Per-User Storage Shared with Gemini MCP) ---
+
+    def _file_row_to_meta(self, row: Any) -> dict[str, Any]:
+        rec = self._row_to_dict(row)
+        text = str(rec.pop("extracted_text", "") or "")
+        rec.pop("content_b64", None)
+        rec["has_text"] = bool(text.strip())
+        rec["text_length"] = len(text)
+        rec["text_preview"] = text[:200]
+        return rec
+
+    def save_uploaded_file(
+        self,
+        user_id: str,
+        *,
+        filename: str,
+        content_type: str,
+        raw_bytes: bytes,
+        extracted_text: str,
+        extraction_note: str = "",
+        document_id: str | None = None,
+    ) -> dict[str, Any]:
+        from app.files import MAX_FILE_BYTES, MAX_USER_STORAGE_BYTES
+
+        size_bytes = len(raw_bytes)
+        if size_bytes <= 0:
+            raise ValueError("Uploaded file is empty.")
+        if size_bytes > MAX_FILE_BYTES:
+            raise ValueError("File exceeds 5 MB limit.")
+
+        p = self._ph()
+        now = datetime.now(timezone.utc).isoformat()
+        file_id = new_id("fil")
+        sha = hashlib.sha256(raw_bytes).hexdigest()
+        b64 = base64.b64encode(raw_bytes).decode("ascii")
+        clean_doc_id = (document_id or "").strip() or None
+
+        with self._connect() as conn:
+            cur = conn.cursor()
+            cur.execute(
+                f"SELECT COALESCE(SUM(size_bytes), 0) AS total_bytes FROM uploaded_files WHERE user_id = {p}",
+                (user_id,),
+            )
+            used = int(cur.fetchone()["total_bytes"] or 0)
+            if used + size_bytes > MAX_USER_STORAGE_BYTES:
+                raise ValueError("Storage quota exceeded (25 MB per account). Delete older files first.")
+
+            linked_doc_id: str | None = None
+            if clean_doc_id:
+                cur.execute(
+                    f"SELECT id FROM documents WHERE id = {p} AND user_id = {p}",
+                    (clean_doc_id, user_id),
+                )
+                if cur.fetchone():
+                    linked_doc_id = clean_doc_id
+                    cur.execute(
+                        f"UPDATE documents SET file_ref = {p}, updated_at = {p} WHERE id = {p} AND user_id = {p}",
+                        (file_id, now, linked_doc_id, user_id),
+                    )
+
+            cur.execute(
+                f"""
+                INSERT INTO uploaded_files
+                    (id, user_id, document_id, filename, content_type, size_bytes, sha256,
+                     content_b64, extracted_text, extraction_note, created_at, updated_at)
+                VALUES ({p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p})
+                """,
+                (
+                    file_id,
+                    user_id,
+                    linked_doc_id,
+                    filename,
+                    content_type,
+                    size_bytes,
+                    sha,
+                    b64,
+                    extracted_text,
+                    extraction_note,
+                    now,
+                    now,
+                ),
+            )
+            size_kb = max(1, round(size_bytes / 1024))
+            self._log_activity(
+                cur,
+                user_id,
+                "uploaded_file",
+                file_id,
+                "uploaded",
+                f"Uploaded file '{filename}' ({size_kb} KB)",
+                {
+                    "filename": filename,
+                    "content_type": content_type,
+                    "size_bytes": size_bytes,
+                    "document_id": linked_doc_id,
+                    "has_text": bool(extracted_text.strip()),
+                },
+            )
+            cur.execute(
+                f"""
+                SELECT id, user_id, document_id, filename, content_type, size_bytes,
+                       sha256, extracted_text, extraction_note, created_at, updated_at
+                FROM uploaded_files WHERE id = {p} AND user_id = {p}
+                """,
+                (file_id, user_id),
+            )
+            return self._file_row_to_meta(cur.fetchone())
+
+    def list_uploaded_files(self, user_id: str) -> list[dict[str, Any]]:
+        p = self._ph()
+        with self._connect() as conn:
+            cur = conn.cursor()
+            cur.execute(
+                f"""
+                SELECT id, user_id, document_id, filename, content_type, size_bytes,
+                       sha256, extracted_text, extraction_note, created_at, updated_at
+                FROM uploaded_files
+                WHERE user_id = {p}
+                ORDER BY created_at DESC
+                """,
+                (user_id,),
+            )
+            return [self._file_row_to_meta(r) for r in cur.fetchall()]
+
+    def get_uploaded_file(
+        self,
+        user_id: str,
+        file_id: str,
+        *,
+        include_binary: bool = False,
+        include_text: bool = True,
+    ) -> dict[str, Any] | None:
+        p = self._ph()
+        cols = [
+            "id",
+            "user_id",
+            "document_id",
+            "filename",
+            "content_type",
+            "size_bytes",
+            "sha256",
+            "extraction_note",
+            "created_at",
+            "updated_at",
+        ]
+        if include_text:
+            cols.append("extracted_text")
+        if include_binary:
+            cols.append("content_b64")
+        col_sql = ", ".join(cols)
+        with self._connect() as conn:
+            cur = conn.cursor()
+            cur.execute(
+                f"SELECT {col_sql} FROM uploaded_files WHERE id = {p} AND user_id = {p}",
+                (file_id, user_id),
+            )
+            row = cur.fetchone()
+            if not row:
+                return None
+            rec = self._row_to_dict(row)
+            if include_binary and "content_b64" in rec:
+                rec["raw_bytes"] = base64.b64decode(rec["content_b64"])
+            if include_text:
+                txt = str(rec.get("extracted_text") or "")
+                rec["has_text"] = bool(txt.strip())
+                rec["text_length"] = len(txt)
+            return rec
+
+    def delete_uploaded_file(self, user_id: str, file_id: str) -> bool:
+        p = self._ph()
+        now = datetime.now(timezone.utc).isoformat()
+        with self._connect() as conn:
+            cur = conn.cursor()
+            cur.execute(
+                f"SELECT id, filename FROM uploaded_files WHERE id = {p} AND user_id = {p}",
+                (file_id, user_id),
+            )
+            row = cur.fetchone()
+            if not row:
+                return False
+            filename = str(row["filename"])
+            cur.execute(
+                f"UPDATE documents SET file_ref = '', updated_at = {p} WHERE user_id = {p} AND file_ref = {p}",
+                (now, user_id, file_id),
+            )
+            cur.execute(
+                f"DELETE FROM uploaded_files WHERE id = {p} AND user_id = {p}",
+                (file_id, user_id),
+            )
+            self._log_activity(
+                cur,
+                user_id,
+                "uploaded_file",
+                file_id,
+                "deleted",
+                f"Deleted file '{filename}'",
+                {"filename": filename},
+            )
+            return True
+
+    # --- Subject & Per-University Dynamic Document Requirements ---
+
+    def ensure_university_documents(self, user_id: str, university_id: str) -> list[dict[str, Any]]:
+        """Idempotently generate tailored requirement docs for one university owned by user_id."""
+        from app.requirements import build_university_documents
+
+        p = self._ph()
+        profile = self.get_student_profile(user_id) or {}
+        with self._connect() as conn:
+            cur = conn.cursor()
+            cur.execute(
+                f"SELECT * FROM universities WHERE id = {p} AND user_id = {p}",
+                (university_id, user_id),
+            )
+            uni_row = cur.fetchone()
+            if not uni_row:
+                return []
+            uni = self._row_to_dict(uni_row)
+
+            cur.execute(
+                f"SELECT title, category FROM documents WHERE user_id = {p} AND university_id = {p}",
+                (user_id, university_id),
+            )
+            existing_rows = cur.fetchall()
+            existing_titles = {str(r["title"]).strip().lower() for r in existing_rows}
+            existing_cats = {
+                str(r["category"]).strip().lower()
+                for r in existing_rows
+                if str(r["category"] or "").strip().lower() != "general"
+            }
+
+            level = str(profile.get("application_level") or "graduate")
+            major = str(profile.get("bachelor_major") or "")
+            course_type = str(profile.get("course_type") or "either_unsure")
+            prior_edu = str(profile.get("prior_education") or profile.get("bachelor_degree") or "")
+            program = str(uni.get("program") or profile.get("target_us_program") or profile.get("target_us_master_program") or "")
+
+            specs = build_university_documents(
+                str(uni["name"]),
+                program,
+                level=level,
+                major=major,
+                course_type=course_type,
+                prior_education=prior_edu,
+            )
+            now = datetime.now(timezone.utc).isoformat()
+            created: list[dict[str, Any]] = []
+            for spec in specs:
+                t_norm = spec["title"].strip().lower()
+                c_norm = spec["category"].strip().lower()
+                if t_norm in existing_titles or (c_norm in existing_cats and c_norm in {"english", "testing", "financial"}):
+                    continue
+                doc_id = new_id("doc")
+                cur.execute(
+                    f"""
+                    INSERT INTO documents
+                        (id, user_id, university_id, title, bucket, status, file_ref, notes,
+                         requirement_level, category, created_at, updated_at)
+                    VALUES ({p}, {p}, {p}, {p}, {p}, {p}, '', {p}, {p}, {p}, {p}, {p})
+                    """,
+                    (
+                        doc_id,
+                        user_id,
+                        university_id,
+                        spec["title"],
+                        spec["bucket"],
+                        spec["status"],
+                        spec["notes"],
+                        spec["requirement_level"],
+                        spec["category"],
+                        now,
+                        now,
+                    ),
+                )
+                cur.execute(f"SELECT * FROM documents WHERE id = {p} AND user_id = {p}", (doc_id, user_id))
+                created.append(self._row_to_dict(cur.fetchone()))
+
+            if created:
+                self._log_activity(
+                    cur,
+                    user_id,
+                    "document",
+                    university_id,
+                    "requirements_synced",
+                    f"Generated {len(created)} requirement(s) for {uni['name']}",
+                    {"university_id": university_id, "count": len(created)},
+                )
+            return created
+
+    def sync_all_university_documents(self, user_id: str) -> dict[str, Any]:
+        """Fill missing per-university requirements across every school for user_id."""
+        unis = self.list_universities(user_id)
+        created_all: list[dict[str, Any]] = []
+        for u in unis:
+            created_all.extend(self.ensure_university_documents(user_id, u["id"]))
+        return {
+            "universities_checked": len(unis),
+            "documents_created": len(created_all),
+            "documents": created_all,
+        }
+
     # --- Workspace Hydration & Fall 2027 Quickstart Defaults ---
 
     def get_workspace_state(self, user_id: str) -> dict[str, Any]:
         """Return full tenant-isolated overview + tables for instant MCP App UI hydration."""
+        from app.requirements import classify_subject
+
         overview = self.get_dashboard_overview(user_id)
         exported = self.export_state(user_id)
+        uploaded_files = self.list_uploaded_files(user_id)
+        overview.setdefault("totals", {})["uploaded_files"] = len(uploaded_files)
+        prof = overview.get("student_profile") or {}
+        subject_profile = classify_subject(
+            str(prof.get("target_us_program") or prof.get("target_us_master_program") or ""),
+            str(prof.get("bachelor_major") or ""),
+            str(prof.get("application_level") or "graduate"),
+        )
         return {
             "user_id": user_id,
             "generated_at": overview["generated_at"],
             "onboarding_required": overview["onboarding_required"],
             "student_profile": overview["student_profile"],
+            "subject_profile": subject_profile,
             "overview": overview,
             "tables": exported["tables"],
+            "uploaded_files": uploaded_files,
         }
 
     def seed_quickstart_defaults(self, user_id: str, force: bool = False) -> dict[str, Any]:
@@ -2304,12 +2676,26 @@ class GradVisaStore:
                 ("Original Academic Transcripts & Certificates", "visa", "ready", "Folder ready for consular interview."),
             ]
 
+        from app.requirements import build_core_documents, build_university_documents
+
+        bachelor_major = str((profile or {}).get("bachelor_major") or "")
+        course_type = str((profile or {}).get("course_type") or "either_unsure")
+        core_doc_specs = build_core_documents(
+            level=app_level,
+            program=target_program,
+            major=bachelor_major,
+            course_type=course_type,
+            readiness=readiness,
+        )
+
         with self._connect() as conn:
             cur = conn.cursor()
             uni_ids: list[str] = []
+            uni_names: list[tuple[str, str]] = []
             for name, program, phase, status, u_prio, u_final, funding, portal, notes in uni_specs:
                 uid = new_id("uni")
                 uni_ids.append(uid)
+                uni_names.append((uid, name))
                 cur.execute(
                     f"""
                     INSERT INTO universities
@@ -2550,16 +2936,63 @@ class GradVisaStore:
                     (did, user_id, u_id, r_name, r_role, subj, body, attach, now, now),
                 )
 
-            for title, bucket, status, notes in doc_specs:
+            for spec in core_doc_specs:
                 doc_id = new_id("doc")
                 cur.execute(
                     f"""
                     INSERT INTO documents
-                        (id, user_id, university_id, title, bucket, status, file_ref, notes, created_at, updated_at)
-                    VALUES ({p}, {p}, NULL, {p}, {p}, {p}, '', {p}, {p}, {p})
+                        (id, user_id, university_id, title, bucket, status, file_ref, notes,
+                         requirement_level, category, created_at, updated_at)
+                    VALUES ({p}, {p}, NULL, {p}, {p}, {p}, '', {p}, {p}, {p}, {p}, {p})
                     """,
-                    (doc_id, user_id, title, bucket, status, notes, now, now),
+                    (
+                        doc_id,
+                        user_id,
+                        spec["title"],
+                        spec["bucket"],
+                        spec["status"],
+                        spec["notes"],
+                        spec["requirement_level"],
+                        spec["category"],
+                        now,
+                        now,
+                    ),
                 )
+
+            uni_doc_count = 0
+            for u_id, u_name in uni_names:
+                u_specs = build_university_documents(
+                    u_name,
+                    target_program,
+                    level=app_level,
+                    major=bachelor_major,
+                    course_type=course_type,
+                    prior_education=prior_edu,
+                )
+                for spec in u_specs:
+                    doc_id = new_id("doc")
+                    cur.execute(
+                        f"""
+                        INSERT INTO documents
+                            (id, user_id, university_id, title, bucket, status, file_ref, notes,
+                             requirement_level, category, created_at, updated_at)
+                        VALUES ({p}, {p}, {p}, {p}, {p}, {p}, '', {p}, {p}, {p}, {p}, {p})
+                        """,
+                        (
+                            doc_id,
+                            user_id,
+                            u_id,
+                            spec["title"],
+                            spec["bucket"],
+                            spec["status"],
+                            spec["notes"],
+                            spec["requirement_level"],
+                            spec["category"],
+                            now,
+                            now,
+                        ),
+                    )
+                    uni_doc_count += 1
 
             for u_id, title, phase, due, prio, status, notes in task_specs:
                 tid = new_id("tsk")
@@ -2609,7 +3042,9 @@ class GradVisaStore:
             counts = {
                 "universities": len(uni_specs),
                 "email_drafts": len(draft_specs),
-                "documents": len(doc_specs),
+                "documents": len(core_doc_specs) + uni_doc_count,
+                "core_documents": len(core_doc_specs),
+                "university_specific_documents": uni_doc_count,
                 "future_tasks": len(task_specs),
                 "incoming_replies": 1,
                 "visa_qa_sessions": len(visa_specs),

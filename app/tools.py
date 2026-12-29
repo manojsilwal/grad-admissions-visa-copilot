@@ -5,6 +5,7 @@ from __future__ import annotations
 import random
 from typing import Any
 
+from app.config import get_settings
 from app.db import GradVisaStore
 from app.models import (
     DiscoverArgs,
@@ -165,7 +166,9 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
             "(including Discover Live Scan) hydrated in a single read-only call. On initial setup "
             "(when onboarding_required is true), returns onboarding_questions and undergrad_doc_questions "
             "so the assistant asks for Undergraduate vs Graduate level, prior education, target U.S. program, "
-            "intake season, application route, and undergraduate document readiness when applicable."
+            "intake season, application route, and undergraduate document readiness when applicable. "
+            "Also lists files uploaded from the web dashboard (CVs, SOPs, transcripts); pass read_file_id "
+            "to read a specific uploaded file's extracted text directly in chat."
         ),
         "inputSchema": OpenCopilotDashboardArgs.model_json_schema(),
         "annotations": {
@@ -184,7 +187,10 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
             "save the student profile (application_level, prior_education / bachelor_degree, "
             "target_us_program / target_us_master_program, intake_season, test_scores_summary, "
             "course_type, application_route, and undergrad_doc_readiness with automatic route guidance), "
-            "optionally seed/re-tailor date-aware quickstart defaults, add/update universities, "
+            "optionally seed/re-tailor date-aware quickstart defaults, add/update universities "
+            "(adding a new university auto-generates subject- and university-specific document requirements "
+            "such as IELTS/TOEFL/Duolingo, GRE/GMAT/SAT/ACT, financial proof timing, and portfolio/WES/writing sample), "
+            "optionally run sync_university_documents=true to fill missing per-university requirements for existing schools, "
             "update Admissions/Visa documents, and add/update future tasks."
         ),
         "inputSchema": ManageApplicationsArgs.model_json_schema(),
@@ -275,6 +281,20 @@ def summarize_tool_output(name: str, output: Any) -> str | None:
         return None
     if name == "open_copilot_dashboard":
         ws = output.get("workspace") or {}
+        fc = output.get("file_content")
+        if isinstance(fc, dict):
+            extracted = str(fc.get("extracted_text") or "")
+            note = str(fc.get("extraction_note") or "")
+            header = (
+                f"Uploaded file '{fc.get('filename')}' (id={fc.get('id')}, "
+                f"type={fc.get('content_type')}, size={fc.get('size_bytes')} bytes)."
+            )
+            if extracted:
+                snippet = extracted[:20_000]
+                suffix = "\n...[truncated in chat summary]" if len(extracted) > 20_000 else ""
+                return f"{header}\n\nExtracted text:\n{snippet}{suffix}"
+            return f"{header} {note or 'No extractable text available for this file.'}"
+
         totals = ws.get("overview", {}).get("totals", {})
         base_msg = (
             f"Opened Grad & Visa Command Center (tab: {output.get('ui_tab', 'overview')}). "
@@ -282,22 +302,64 @@ def summarize_tool_output(name: str, output: Any) -> str | None:
             f"{totals.get('drafts_awaiting_approval', 0)} drafts to review, "
             f"{totals.get('open_tasks', 0)} open tasks."
         )
+        uploaded_files = ws.get("uploaded_files") or []
+        files_hint = ""
+        if uploaded_files:
+            listed = ", ".join(
+                f"{f.get('filename')} [id={f.get('id')}]"
+                for f in uploaded_files[:10]
+            )
+            files_hint = (
+                f" Uploaded files ({len(uploaded_files)}): {listed}. "
+                "To read any uploaded file's contents, call open_copilot_dashboard(read_file_id='<id>')."
+            )
+        all_docs = (ws.get("tables") or {}).get("documents") or []
+        uni_docs = [d for d in all_docs if d.get("university_id")]
+        uni_docs_hint = ""
+        if uni_docs:
+            req_n = sum(1 for d in uni_docs if d.get("requirement_level") == "required")
+            opt_n = sum(1 for d in uni_docs if d.get("requirement_level") in {"optional", "not_required"})
+            cond_n = sum(1 for d in uni_docs if d.get("requirement_level") == "conditional")
+            subj_label = (ws.get("subject_profile") or {}).get("label") or "General"
+            uni_docs_hint = (
+                f" Subject profile: {subj_label}. University-specific requirements tracked: "
+                f"{len(uni_docs)} ({req_n} compulsory, {cond_n} conditional, {opt_n} optional/not needed)."
+            )
         if output.get("onboarding_required"):
             qs = " ".join(f"({i+1}) {q['question']}" for i, q in enumerate(ONBOARDING_QUESTIONS))
+            dash = get_settings().public_base_url
+            dash_hint = (
+                f" The user can also fill this in visually on the web dashboard ({dash}/) with the same account; "
+                "once saved there, call open_copilot_dashboard again and the answers will be prefilled."
+                if dash
+                else " The user can also fill this in on the web dashboard with the same account; call open_copilot_dashboard again afterwards."
+            )
             return (
                 f"{base_msg} Initial setup is not completed yet. Ask the user these setup questions "
-                f"and save them with manage_applications(profile=..., force_reset_quickstart=true): {qs}"
+                f"and save them with manage_applications(profile=..., force_reset_quickstart=true): {qs}.{dash_hint}{uni_docs_hint}{files_hint}"
             )
         prof = output.get("student_profile") or {}
         prior = prof.get("prior_education") or prof.get("bachelor_degree")
         target = prof.get("target_us_program") or prof.get("target_us_master_program")
         if target:
             level = prof.get("application_level", "graduate")
-            return (
-                f"{base_msg} Profile ({level}): {prior} -> {target} "
-                f"({prof.get('target_term')}), route: {prof.get('application_route')}."
+            readiness = prof.get("undergrad_doc_readiness") or {}
+            ready_txt = (
+                " Undergrad doc readiness: "
+                + ", ".join(f"{k}={v}" for k, v in readiness.items())
+                + "."
+                if readiness
+                else ""
             )
-        return base_msg
+            return (
+                f"{base_msg} Saved preferences (may have been set on the web dashboard or in chat; "
+                f"do NOT re-ask them, just use them): level={level}, background={prior}, goal={target}, "
+                f"term={prof.get('target_term')}, intake_season={prof.get('intake_season', 'auto')}, "
+                f"course_type={prof.get('course_type')}, route={prof.get('application_route')}, "
+                f"gpa={prof.get('gpa_or_percentage') or 'n/a'}, tests={prof.get('test_scores_summary') or 'n/a'}."
+                f"{ready_txt}{uni_docs_hint}{files_hint}"
+            )
+        return f"{base_msg}{uni_docs_hint}{files_hint}"
     if name == "manage_applications":
         parts = []
         prof = output.get("student_profile")
@@ -319,6 +381,9 @@ def summarize_tool_output(name: str, output: Any) -> str | None:
             items = output.get(key) or []
             if items:
                 parts.append(f"updated {len(items)} {label}")
+        synced = output.get("synced_university_documents")
+        if isinstance(synced, dict) and synced.get("documents_created"):
+            parts.append(f"generated {synced['documents_created']} university-specific document requirement(s)")
         return "Application workspace updated: " + (", ".join(parts) if parts else "no changes requested") + "."
     if name == "manage_communications":
         parts = []
@@ -391,6 +456,25 @@ def dispatch_tool(
             out["undergrad_doc_questions"] = UNDERGRAD_DOC_QUESTIONS
         if qs_info is not None:
             out["quickstart"] = {"seeded": qs_info.get("seeded", False)}
+        if parsed.read_file_id:
+            rec = store.get_uploaded_file(
+                user_id,
+                parsed.read_file_id.strip(),
+                include_binary=False,
+                include_text=True,
+            )
+            if not rec:
+                raise KeyError(parsed.read_file_id.strip())
+            out["file_content"] = {
+                "id": rec["id"],
+                "filename": rec["filename"],
+                "content_type": rec["content_type"],
+                "size_bytes": rec["size_bytes"],
+                "document_id": rec.get("document_id"),
+                "extracted_text": rec.get("extracted_text", ""),
+                "extraction_note": rec.get("extraction_note", ""),
+                "created_at": rec.get("created_at"),
+            }
         return out
 
     if name == "manage_applications":
@@ -409,10 +493,15 @@ def dispatch_tool(
         updated_unis = [store.upsert_university(user_id, u) for u in parsed_app.universities]
         updated_docs = [store.update_document(user_id, d) for d in parsed_app.documents]
         updated_tasks = [store.upsert_task(user_id, t) for t in parsed_app.tasks]
+        synced_uni_docs = (
+            store.sync_all_university_documents(user_id)
+            if parsed_app.sync_university_documents
+            else None
+        )
 
         if updated_unis and not (updated_docs or updated_tasks or qs_res or saved_profile):
             ui_tab = "universities"
-        elif updated_docs and not (updated_unis or updated_tasks or qs_res or saved_profile):
+        elif (updated_docs or synced_uni_docs) and not (updated_unis or updated_tasks or qs_res or saved_profile):
             ui_tab = "documents"
         elif updated_tasks and not (updated_unis or updated_docs or qs_res or saved_profile):
             ui_tab = "tasks"
@@ -428,6 +517,7 @@ def dispatch_tool(
             "universities": updated_unis,
             "documents": updated_docs,
             "tasks": updated_tasks,
+            "synced_university_documents": synced_uni_docs,
             "workspace": workspace,
         }
 
@@ -523,7 +613,8 @@ def dispatch_tool(
     if name == "university_list":
         return {"universities": store.list_universities(user_id, phase=args.get("phase"))}
     if name == "university_upsert":
-        return store.upsert_university(user_id, UniversityUpsert.model_validate(args))
+        legacy_args = {"generate_requirements": False, **args}
+        return store.upsert_university(user_id, UniversityUpsert.model_validate(legacy_args))
     if name == "draft_create":
         return store.create_draft(user_id, DraftCreate.model_validate(args))
     if name == "draft_edit":

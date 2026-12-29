@@ -188,8 +188,8 @@ class TestUndergradAndDiscovery(unittest.TestCase):
         self._tmpdir.cleanup()
         self._discovery_patch.stop()
 
-    def test_app_version_default_is_050(self) -> None:
-        self.assertEqual(Settings().app_version, "0.5.0")
+    def test_app_version_default_is_070(self) -> None:
+        self.assertEqual(Settings().app_version, "0.7.0")
 
     def test_undergraduate_profile_readiness_and_seeded_docs(self) -> None:
         readiness = {
@@ -236,9 +236,14 @@ class TestUndergradAndDiscovery(unittest.TestCase):
         self.assertTrue(any("Scholarship" in r for r in prof["eligible_roles"]))
         self.assertIn("do NOT email professors", prof["route_guidance"])
 
-        # Seeded undergrad documents reflect all 8 readiness statuses directly
-        docs = {d["title"]: d for d in res["workspace"]["tables"]["documents"]}
-        self.assertEqual(len(docs), 13)
+        # Seeded undergrad core documents reflect all 8 readiness statuses directly,
+        # AND each university gets its own tailored requirement docs (SAT/ACT, English, Financial, Essay).
+        all_docs = res["workspace"]["tables"]["documents"]
+        core_docs = [d for d in all_docs if not d.get("university_id")]
+        uni_docs = [d for d in all_docs if d.get("university_id")]
+        self.assertEqual(len(core_docs), 13)
+        self.assertEqual(len(uni_docs), 9 * 4)
+        docs = {d["title"]: d for d in core_docs}
         self.assertEqual(docs["High School Transcripts (Grades 9–12)"]["status"], "ready")
         self.assertEqual(docs["+2 / Board Exam Certificate"]["status"], "in_progress")
         self.assertEqual(docs["English Proficiency (IELTS / TOEFL / Duolingo)"]["status"], "ready")
@@ -248,6 +253,20 @@ class TestUndergradAndDiscovery(unittest.TestCase):
         self.assertEqual(docs["Counselor Report & Teacher LORs"]["status"], "missing")
         self.assertEqual(docs["Financial Support & Bank Sponsor Letters"]["status"], "in_progress")
         self.assertEqual(docs["Valid Passport (6+ Months Validity)"]["status"], "ready")
+
+        # Verify school-specific SAT/ACT differentiation: Purdue/UGA required vs UIUC optional
+        unis_by_name = {u["name"]: u["id"] for u in res["workspace"]["tables"]["universities"]}
+        purdue_sat = next(
+            d for d in uni_docs if d["university_id"] == unis_by_name["Purdue University"] and d["category"] == "testing"
+        )
+        uiuc_sat = next(
+            d
+            for d in uni_docs
+            if d["university_id"] == unis_by_name["University of Illinois Urbana-Champaign (UIUC)"]
+            and d["category"] == "testing"
+        )
+        self.assertEqual(purdue_sat["requirement_level"], "required")
+        self.assertEqual(uiuc_sat["requirement_level"], "optional")
 
         # Seeded undergrad drafts mention Common App / Counselor, not cold RA emails
         drafts = res["workspace"]["tables"]["email_drafts"]

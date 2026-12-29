@@ -125,7 +125,11 @@ class TestMCPAppAndQuickstart(unittest.TestCase):
         tables = app_res["workspace"]["tables"]
         self.assertEqual(len(tables["universities"]), 10)  # 9 quickstart + 1 custom
         self.assertEqual(len(tables["email_drafts"]), 3)
-        self.assertEqual(len(tables["documents"]), 14)  # 13 quickstart + 1 custom
+        # 13 shared core + (9 quickstart * 4 per-uni) + (1 custom * 4 per-uni) + 1 custom core doc = 54
+        core_docs = [d for d in tables["documents"] if not d.get("university_id")]
+        uni_docs = [d for d in tables["documents"] if d.get("university_id")]
+        self.assertEqual(len(core_docs), 14)
+        self.assertEqual(len(uni_docs), 10 * 4)
         self.assertEqual(len(tables["future_tasks"]), 6)  # 5 quickstart + 1 custom
         self.assertEqual(len(tables["incoming_replies"]), 1)
         self.assertEqual(len(tables["visa_qa_sessions"]), 2)

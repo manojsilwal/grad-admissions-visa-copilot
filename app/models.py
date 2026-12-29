@@ -14,6 +14,8 @@ UniversityPhase = Literal["prep", "outreach", "replies", "visa", "decision"]
 DraftStatus = Literal["draft", "approved", "sent", "archived"]
 DocumentBucket = Literal["admissions", "visa"]
 DocumentStatus = Literal["missing", "in_progress", "ready", "submitted"]
+DocumentRequirementLevel = Literal["required", "optional", "conditional", "not_required"]
+DocumentCategory = Literal["academic", "testing", "english", "portfolio", "financial", "visa", "general"]
 TaskStatus = Literal["open", "in_progress", "done", "blocked"]
 TaskPriority = Literal["low", "medium", "high"]
 VisaCategory = Literal["program_fit", "funding", "home_ties", "academic_history", "general"]
@@ -99,6 +101,7 @@ class UniversityUpsert(BaseModel):
     funding_signal: str | None = None
     portal_url: str | None = None
     notes: str = ""
+    generate_requirements: bool = True
 
 
 class DraftCreate(BaseModel):
@@ -132,6 +135,8 @@ class DocumentUpdate(BaseModel):
     university_id: str | None = None
     file_ref: str = Field(default="", max_length=500)
     notes: str = ""
+    requirement_level: DocumentRequirementLevel = "required"
+    category: DocumentCategory = "general"
 
 
 class ReplyLog(BaseModel):
@@ -191,12 +196,14 @@ class OpenCopilotDashboardArgs(BaseModel):
     task_status: TaskStatus | None = None
     history_limit: int = Field(default=50, ge=1, le=500)
     seed_if_empty: bool = False
+    read_file_id: str | None = Field(default=None, max_length=80)
 
 
 class ManageApplicationsArgs(BaseModel):
     profile: StudentProfileUpsert | None = None
     seed_quickstart: bool = False
     force_reset_quickstart: bool = False
+    sync_university_documents: bool = False
     universities: list[UniversityUpsert] = Field(default_factory=list)
     documents: list[DocumentUpdate] = Field(default_factory=list)
     tasks: list[TaskUpsert] = Field(default_factory=list)

@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import ValidationError
 
 from app.config import get_settings
-from app.db import GradVisaStore
+from app.db import GradVisaStore, activity_source
 from app.tools import (
     MCP_APP_MIME,
     MCP_APP_URI,
@@ -103,23 +103,58 @@ def handle_mcp_message(
         return _jsonrpc_result(req_id, {"tools": TOOL_DEFINITIONS})
 
     if method == "resources/list":
-        return _jsonrpc_result(
-            req_id,
+        resources: list[dict[str, Any]] = [
             {
-                "resources": [
-                    {
-                        "uri": MCP_APP_URI,
-                        "name": "Grad & Visa Command Center",
-                        "description": "Interactive 8-tab command center for graduate admissions, approval-gated drafts, split docs, tasks, and F-1 visa prep.",
-                        "mimeType": MCP_APP_MIME,
-                        "_meta": _resource_meta(),
-                    }
-                ]
-            },
-        )
+                "uri": MCP_APP_URI,
+                "name": "Grad & Visa Command Center",
+                "description": "Interactive 8-tab command center for graduate admissions, approval-gated drafts, split docs, tasks, and F-1 visa prep.",
+                "mimeType": MCP_APP_MIME,
+                "_meta": _resource_meta(),
+            }
+        ]
+        for f in store.list_uploaded_files(user_id):
+            resources.append(
+                {
+                    "uri": f"gradvisa://files/{f['id']}",
+                    "name": f["filename"],
+                    "description": f"Uploaded file ({f['size_bytes']} bytes, {f['content_type']})",
+                    "mimeType": "text/plain" if f.get("has_text") else f["content_type"],
+                }
+            )
+        return _jsonrpc_result(req_id, {"resources": resources})
 
     if method == "resources/read":
         uri = params.get("uri") if isinstance(params, dict) else None
+        if isinstance(uri, str) and uri.startswith("gradvisa://files/"):
+            file_id = uri[len("gradvisa://files/") :].strip()
+            rec = store.get_uploaded_file(user_id, file_id, include_binary=True, include_text=True)
+            if not rec:
+                return _jsonrpc_error(req_id, -32602, f"Unknown resource URI: {uri}")
+            if rec.get("extracted_text"):
+                return _jsonrpc_result(
+                    req_id,
+                    {
+                        "contents": [
+                            {
+                                "uri": uri,
+                                "mimeType": "text/plain",
+                                "text": rec["extracted_text"],
+                            }
+                        ]
+                    },
+                )
+            return _jsonrpc_result(
+                req_id,
+                {
+                    "contents": [
+                        {
+                            "uri": uri,
+                            "mimeType": rec["content_type"],
+                            "blob": rec["content_b64"],
+                        }
+                    ]
+                },
+            )
         if uri != MCP_APP_URI:
             return _jsonrpc_error(req_id, -32602, f"Unknown resource URI: {uri}")
         try:
@@ -147,6 +182,7 @@ def handle_mcp_message(
         arguments = params.get("arguments") or {}
         if not isinstance(tool_name, str) or not isinstance(arguments, dict):
             return _jsonrpc_error(req_id, -32602, "Expected string 'name' and object 'arguments'")
+        source_token = activity_source.set("gemini")
         try:
             output = dispatch_tool(
                 store,
@@ -191,6 +227,8 @@ def handle_mcp_message(
                     "isError": True,
                 },
             )
+        finally:
+            activity_source.reset(source_token)
 
     return _jsonrpc_error(req_id, -32601, f"Method not found: {method}")
 

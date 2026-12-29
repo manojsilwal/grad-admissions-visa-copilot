@@ -5,17 +5,26 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from pydantic import ValidationError
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
 
 from app.compliance import compliance_router
 from app.config import Settings, get_settings
 from app.db import GradVisaStore
+from app.files import (
+    ALLOWED_EXTENSIONS,
+    MAX_FILE_BYTES,
+    extract_text_from_bytes,
+    get_extension,
+    resolve_content_type,
+    sanitize_filename,
+)
 from app.mcp_server import router as mcp_router
 from app.models import DiscoverArgs, StateImportRequest, StudentProfileUpsert
 from app.oauth import OAuthKeyManager, oauth_router, resolve_public_base_url
-from app.tools import dispatch_tool
+from app.tools import GROUPED_TOOL_NAMES, dispatch_tool
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DASHBOARD_HTML = BASE_DIR / "web" / "dashboard.html"
@@ -224,6 +233,121 @@ def create_app(database_url: str | None = None, settings: Settings | None = None
     ) -> dict[str, Any]:
         return store.get_dashboard_overview(request.state.user_id)
 
+    @app.post("/api/documents/sync-requirements", tags=["state"])
+    async def api_sync_university_documents(
+        request: Request,
+        store: GradVisaStore = Depends(_get_store),
+    ) -> dict[str, Any]:
+        """Idempotently generate missing subject- & university-specific document requirements."""
+        res = store.sync_all_university_documents(request.state.user_id)
+        return {
+            "sync_result": res,
+            "workspace": store.get_workspace_state(request.state.user_id),
+        }
+
+    @app.get("/api/files", tags=["files"])
+    async def api_list_files(
+        request: Request,
+        store: GradVisaStore = Depends(_get_store),
+    ) -> dict[str, Any]:
+        return {"files": store.list_uploaded_files(request.state.user_id)}
+
+    @app.post("/api/files", tags=["files"])
+    async def api_upload_file(
+        request: Request,
+        file: UploadFile = File(...),
+        document_id: str | None = Form(default=None),
+        store: GradVisaStore = Depends(_get_store),
+    ) -> dict[str, Any]:
+        clean_name = sanitize_filename(file.filename)
+        ext = get_extension(clean_name)
+        if ext not in ALLOWED_EXTENSIONS:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    f"Unsupported file type '{ext or 'none'}'. Allowed: "
+                    + ", ".join(sorted(ALLOWED_EXTENSIONS))
+                ),
+            )
+        raw = await file.read(MAX_FILE_BYTES + 1)
+        if len(raw) == 0:
+            raise HTTPException(status_code=400, detail="Uploaded file is empty.")
+        if len(raw) > MAX_FILE_BYTES:
+            raise HTTPException(status_code=413, detail="File exceeds 5 MB limit.")
+
+        content_type = resolve_content_type(clean_name)
+        extracted_text, extraction_note = extract_text_from_bytes(clean_name, content_type, raw)
+        try:
+            meta = store.save_uploaded_file(
+                request.state.user_id,
+                filename=clean_name,
+                content_type=content_type,
+                raw_bytes=raw,
+                extracted_text=extracted_text,
+                extraction_note=extraction_note,
+                document_id=document_id,
+            )
+        except ValueError as exc:
+            msg = str(exc)
+            status = 413 if "quota" in msg.lower() or "limit" in msg.lower() else 400
+            raise HTTPException(status_code=status, detail=msg) from exc
+
+        return {
+            "file": meta,
+            "workspace": store.get_workspace_state(request.state.user_id),
+        }
+
+    @app.get("/api/files/{file_id}", tags=["files"])
+    async def api_download_file(
+        file_id: str,
+        request: Request,
+        store: GradVisaStore = Depends(_get_store),
+    ) -> Response:
+        rec = store.get_uploaded_file(
+            request.state.user_id,
+            file_id,
+            include_binary=True,
+            include_text=False,
+        )
+        if not rec:
+            raise HTTPException(status_code=404, detail="File not found.")
+        safe_name = sanitize_filename(rec["filename"])
+        return Response(
+            content=rec["raw_bytes"],
+            media_type=rec["content_type"],
+            headers={
+                "Content-Disposition": f'attachment; filename="{safe_name}"',
+                "Cache-Control": "no-store",
+            },
+        )
+
+    @app.get("/api/files/{file_id}/text", tags=["files"])
+    async def api_get_file_text(
+        file_id: str,
+        request: Request,
+        store: GradVisaStore = Depends(_get_store),
+    ) -> dict[str, Any]:
+        rec = store.get_uploaded_file(
+            request.state.user_id,
+            file_id,
+            include_binary=False,
+            include_text=True,
+        )
+        if not rec:
+            raise HTTPException(status_code=404, detail="File not found.")
+        return rec
+
+    @app.delete("/api/files/{file_id}", tags=["files"])
+    async def api_delete_file(
+        file_id: str,
+        request: Request,
+        store: GradVisaStore = Depends(_get_store),
+    ) -> dict[str, Any]:
+        deleted = store.delete_uploaded_file(request.state.user_id, file_id)
+        if not deleted:
+            raise HTTPException(status_code=404, detail="File not found.")
+        return {"deleted": True, "id": file_id}
+
     @app.get("/api/state/export", tags=["state"])
     async def api_state_export(
         request: Request,
@@ -332,6 +456,66 @@ def create_app(database_url: str | None = None, settings: Settings | None = None
         store: GradVisaStore = Depends(_get_store),
     ) -> dict[str, Any]:
         return store.seed_quickstart_defaults(request.state.user_id, force=force)
+
+    def _sync_info(workspace: dict[str, Any]) -> dict[str, Any]:
+        """Compact change marker so the dashboard can detect edits made from Gemini (and vice versa)."""
+        hist = workspace.get("tables", {}).get("activity_history", []) or []
+        latest = max(hist, key=lambda h: h.get("created_at") or "", default=None)
+        prof = workspace.get("student_profile") or {}
+        source = "web"
+        if latest:
+            try:
+                import json as _json
+
+                source = _json.loads(latest.get("metadata_json") or "{}").get("source", "web")
+            except Exception:
+                source = "web"
+        return {
+            "version": f"{len(hist)}|{(latest or {}).get('id', '')}|{prof.get('updated_at', '')}",
+            "last_change": (
+                {
+                    "summary": latest.get("summary"),
+                    "entity_type": latest.get("entity_type"),
+                    "created_at": latest.get("created_at"),
+                    "source": source,
+                }
+                if latest
+                else None
+            ),
+        }
+
+    @app.get("/api/workspace", tags=["state"])
+    async def api_workspace(
+        request: Request,
+        store: GradVisaStore = Depends(_get_store),
+    ) -> dict[str, Any]:
+        """Full tenant workspace + sync marker; shared by the web dashboard and Gemini (MCP)."""
+        workspace = store.get_workspace_state(request.state.user_id)
+        return {"workspace": workspace, "sync": _sync_info(workspace)}
+
+    @app.post("/api/tool/{tool_name}", tags=["state"])
+    async def api_run_tool(
+        tool_name: str,
+        request: Request,
+        store: GradVisaStore = Depends(_get_store),
+    ) -> dict[str, Any]:
+        """Run one of the grouped MCP tools from the web UI (same code path Gemini uses)."""
+        if tool_name not in GROUPED_TOOL_NAMES:
+            raise HTTPException(status_code=404, detail=f"Unknown tool: {tool_name}")
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        if not isinstance(body, dict):
+            raise HTTPException(status_code=400, detail="Tool arguments must be a JSON object.")
+        try:
+            return dispatch_tool(store, request.state.user_id, tool_name, body)
+        except ValidationError as exc:
+            raise HTTPException(status_code=422, detail=exc.errors(include_url=False, include_context=False)[:3]) from exc
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=f"Not found: {exc}") from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     @app.get("/", include_in_schema=False)
     @app.get("/dashboard", include_in_schema=False)

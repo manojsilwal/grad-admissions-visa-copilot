@@ -874,30 +874,77 @@ function renderDrafts() {
 
 function renderDocuments() {
   const docs = tables().documents;
+  const uploaded = state.workspace?.uploaded_files || [];
+  const fmtBytes = (b) => {
+    const n = Number(b || 0);
+    return n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
+  };
+  const filesCard = `
+    <div class="card">
+      <h2>Files Uploaded from Web Dashboard (${uploaded.length})</h2>
+      <p class="muted" style="margin-bottom:8px">Upload or manage files in your Grad &amp; Visa web dashboard. Files with extracted text are readable directly in Gemini chat.</p>
+      ${uploaded.length ? uploaded.map((f) => `
+        <div class="item-card">
+          <div class="item-head">
+            <div><strong>${esc(f.filename)}</strong><div class="muted">${esc(fmtBytes(f.size_bytes))} · ID: ${esc(f.id)}</div></div>
+            ${pill(f.has_text ? "ready" : "in_progress", f.has_text ? "Readable by Gemini" : "Stored binary")}
+          </div>
+        </div>
+      `).join("") : `<p class="empty">No uploaded files yet.</p>`}
+    </div>
+  `;
+  const reqPill = (lvl) => {
+    const map = {
+      required: ["missing", "Compulsory"],
+      conditional: ["in_progress", "Conditional"],
+      optional: ["neutral", "Optional"],
+      not_required: ["ready", "Not needed"],
+    };
+    const [tone, label] = map[lvl || "required"] || ["neutral", lvl || "Required"];
+    return pill(tone, label);
+  };
+  const unis = tables().universities;
+  const renderDocRow = (d) => `
+    <div class="item-card">
+      <div class="item-head">
+        <div>
+          <strong>${esc(d.title)}</strong>
+          <div style="margin-top:4px;display:flex;gap:6px;flex-wrap:wrap">${reqPill(d.requirement_level)}${d.category && d.category !== "general" ? pill("neutral", d.category) : ""}</div>
+          ${d.notes ? `<div class="muted" style="margin-top:4px">${esc(d.notes)}</div>` : ""}
+        </div>
+        ${state.canCallTools
+          ? `<select style="width:auto" data-action="doc-status" data-id="${esc(d.id)}">${DOC_STATUSES.map((s) => `<option value="${s}" ${d.status === s ? "selected" : ""}>${s}</option>`).join("")}</select>`
+          : pill(d.status)}
+      </div>
+    </div>
+  `;
   const renderBucket = (bucket, title) => {
-    const items = docs.filter((d) => d.bucket === bucket);
+    const items = docs.filter((d) => d.bucket === bucket && !d.university_id);
     return `
       <div class="card">
         <h2>${esc(title)} (${items.length})</h2>
-        ${items.length ? items.map((d) => `
-          <div class="item-card">
-            <div class="item-head">
-              <div><strong>${esc(d.title)}</strong>${d.notes ? `<div class="muted">${esc(d.notes)}</div>` : ""}</div>
-              ${state.canCallTools
-                ? `<select style="width:auto" data-action="doc-status" data-id="${esc(d.id)}">${DOC_STATUSES.map((s) => `<option value="${s}" ${d.status === s ? "selected" : ""}>${s}</option>`).join("")}</select>`
-                : pill(d.status)}
-            </div>
-          </div>
-        `).join("") : `<p class="empty">No documents in this packet yet.</p>`}
+        ${items.length ? items.map(renderDocRow).join("") : `<p class="empty">No documents in this packet yet.</p>`}
       </div>
     `;
   };
+  const uniSection = unis.map((u) => {
+    const items = docs.filter((d) => d.university_id === u.id);
+    if (!items.length) return "";
+    return `
+      <div class="card">
+        <h2>${esc(u.name)} — Specific Requirements (${items.length})</h2>
+        ${items.map(renderDocRow).join("")}
+      </div>
+    `;
+  }).join("");
 
   return `
+    ${filesCard}
     <div class="grid-2">
-      ${renderBucket("admissions", "Admissions Packet")}
+      ${renderBucket("admissions", "Shared Admissions Packet")}
       ${renderBucket("visa", "F-1 Visa Packet")}
     </div>
+    ${uniSection}
     ${state.canCallTools ? `
     <div class="card">
       <h2>Add Document</h2>
