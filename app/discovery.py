@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import logging
 import os
 import re
 from datetime import date, datetime, timezone
@@ -9,14 +11,20 @@ from typing import Any
 
 import httpx
 
-USER_AGENT = "grad-visa-mcp/0.8.1"
+logger = logging.getLogger("grad_visa_mcp.discovery")
+
+USER_AGENT = "grad-visa-mcp/0.8.2"
 HTTP_TIMEOUT_SECONDS = 8.0
+DEEPSEEK_TIMEOUT_SECONDS = 25.0
 
 OPENALEX_INSTITUTIONS_URL = "https://api.openalex.org/institutions"
 OPENALEX_WORKS_URL = "https://api.openalex.org/works"
 OPENALEX_AUTHORS_URL = "https://api.openalex.org/authors"
 HIPOLABS_SEARCH_URL = "http://universities.hipolabs.com/search"
 TAVILY_SEARCH_URL = "https://api.tavily.com/search"
+
+_EMAIL_RE = re.compile(r"[\w.+-]+@[\w.-]+\.[a-zA-Z]{2,}")
+_CODE_FENCE_RE = re.compile(r"```(?:json)?\s*([\s\S]*?)```", re.IGNORECASE)
 
 EMAIL_VERIFICATION_NOTE = (
     "Verify official .edu faculty email on the university department directory before sending."
@@ -1099,6 +1107,410 @@ def _internship_entry_matches_text(entry: dict[str, Any], text: str, detected_fi
     return False
 
 
+def _make_deepseek_client() -> httpx.Client:
+    return httpx.Client(
+        timeout=DEEPSEEK_TIMEOUT_SECONDS,
+        headers={"User-Agent": USER_AGENT},
+        follow_redirects=True,
+    )
+
+
+def _strip_emails(text: str) -> str:
+    return _EMAIL_RE.sub("[verify on official directory]", str(text or "")).strip()
+
+
+def _safe_http_url(url: str) -> str:
+    u = str(url or "").strip()
+    if u.lower().startswith(("https://", "http://")):
+        return u
+    return ""
+
+
+def _extract_json_payload(text: str) -> Any:
+    raw = (text or "").strip()
+    if not raw:
+        return None
+    fenced = _CODE_FENCE_RE.search(raw)
+    if fenced:
+        raw = fenced.group(1).strip()
+    try:
+        return json.loads(raw)
+    except ValueError:
+        pass
+    start = raw.find("{")
+    end = raw.rfind("}")
+    if start != -1 and end > start:
+        try:
+            return json.loads(raw[start : end + 1])
+        except ValueError:
+            pass
+    start = raw.find("[")
+    end = raw.rfind("]")
+    if start != -1 and end > start:
+        try:
+            return json.loads(raw[start : end + 1])
+        except ValueError:
+            pass
+    return None
+
+
+def _deepseek_web_json(
+    system_prompt: str,
+    user_prompt: str,
+    raw_search_query: str,
+) -> Any:
+    api_key = os.getenv("DEEPSEEK_API_KEY", "").strip()
+    if not api_key:
+        return None
+    base_url = os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com").strip().rstrip("/")
+    model = os.getenv("DEEPSEEK_MODEL", "deepseek-flash").strip() or "deepseek-flash"
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+    }
+
+    try:
+        with _make_deepseek_client() as client:
+            # Attempt 1: Native server-side deepseek_web_search tool
+            try:
+                resp = client.post(
+                    f"{base_url}/chat/completions",
+                    headers=headers,
+                    json={
+                        "model": model,
+                        "tools": [{"type": "deepseek_web_search"}],
+                        "messages": [
+                            {"role": "system", "content": system_prompt},
+                            {"role": "user", "content": user_prompt},
+                        ],
+                        "temperature": 0.1,
+                    },
+                )
+                if resp.status_code == 200:
+                    data = resp.json() or {}
+                    content = (
+                        ((data.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+                    )
+                    parsed = _extract_json_payload(content)
+                    if parsed is not None:
+                        return parsed
+                    logger.warning("DeepSeek web_search returned non-JSON content; trying /v1/tools/search fallback.")
+                else:
+                    logger.warning(
+                        "DeepSeek inline web_search HTTP %s: %s",
+                        resp.status_code,
+                        (resp.text or "")[:240],
+                    )
+            except Exception as exc:
+                logger.warning("DeepSeek inline web_search error: %s", type(exc).__name__)
+
+            # Attempt 2: Two-step /v1/tools/search + /chat/completions synthesis
+            try:
+                sr = client.post(
+                    f"{base_url}/v1/tools/search",
+                    headers=headers,
+                    json={
+                        "query": raw_search_query,
+                        "count": 8,
+                        "need_content": False,
+                    },
+                )
+                if sr.status_code != 200:
+                    logger.warning(
+                        "DeepSeek /v1/tools/search HTTP %s: %s",
+                        sr.status_code,
+                        (sr.text or "")[:240],
+                    )
+                    return None
+                s_data = sr.json() or {}
+                results = s_data.get("results") or []
+                if not isinstance(results, list) or not results:
+                    return None
+                snippets = []
+                for idx, item in enumerate(results[:8], 1):
+                    if not isinstance(item, dict):
+                        continue
+                    title = str(item.get("title") or "").strip()
+                    url = _safe_http_url(str(item.get("url") or ""))
+                    snip = str(item.get("snippet") or item.get("summary") or item.get("content") or "").strip()
+                    snippets.append(f"{idx}. {title}\n   URL: {url}\n   Snippet: {snip[:350]}")
+                synth_user = (
+                    f"{user_prompt}\n\nLive web search results:\n"
+                    + "\n".join(snippets)
+                    + "\n\nReturn ONLY the requested JSON using facts grounded in the results above."
+                )
+                cr = client.post(
+                    f"{base_url}/chat/completions",
+                    headers=headers,
+                    json={
+                        "model": model,
+                        "messages": [
+                            {"role": "system", "content": system_prompt},
+                            {"role": "user", "content": synth_user},
+                        ],
+                        "temperature": 0.1,
+                    },
+                )
+                if cr.status_code != 200:
+                    logger.warning(
+                        "DeepSeek synthesis HTTP %s: %s",
+                        cr.status_code,
+                        (cr.text or "")[:240],
+                    )
+                    return None
+                c_data = cr.json() or {}
+                content = (
+                    ((c_data.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+                )
+                return _extract_json_payload(content)
+            except Exception as exc:
+                logger.warning("DeepSeek two-step web search error: %s", type(exc).__name__)
+                return None
+    except Exception as exc:
+        logger.warning("DeepSeek client setup error: %s", type(exc).__name__)
+        return None
+
+
+def _fetch_deepseek_universities(
+    query: str,
+    major: str,
+    level: str,
+    state: str,
+    chosen_season: dict[str, Any],
+    limit: int,
+    today: date,
+) -> list[dict[str, Any]]:
+    if not os.getenv("DEEPSEEK_API_KEY", "").strip():
+        return []
+    term = str(chosen_season.get("term") or "Fall 2027")
+    suggested_program = _suggest_program(major, level)
+    suggested_route = _suggest_route(major, level)
+    sys_prompt = (
+        "You are a U.S. university admissions researcher with live web search. "
+        "Return ONLY valid JSON with key 'universities' (array). Never invent URLs or email addresses."
+    )
+    user_prompt = (
+        f"Today is {today.isoformat()}. Use live web search to find up to {limit} real accredited U.S. universities "
+        f"strong for {level} program '{major or query or 'general studies'}' "
+        f"(keyword: '{query or 'any'}', state filter: '{state or 'any U.S. state'}') targeting {term}. "
+        "Return JSON strictly in this schema:\n"
+        '{"universities": [{"name": "Official University Name", "state": "Full US State", '
+        '"homepage_url": "https://...", "suggested_program": "Exact program name", '
+        '"priority_deadline": "YYYY-MM-DD or empty", "final_deadline": "YYYY-MM-DD or empty", '
+        '"course_start_date": "YYYY-MM-DD or empty", "funding_signal": "Short factual funding note"}]}'
+    )
+    raw_q = f"US universities {level} {major or query} {state} admission deadline {term}".strip()
+    payload = _deepseek_web_json(sys_prompt, user_prompt, raw_q)
+    items = payload.get("universities") if isinstance(payload, dict) else (payload if isinstance(payload, list) else None)
+    if not isinstance(items, list):
+        return []
+
+    out: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        name = _strip_emails(str(item.get("name") or "")).strip()
+        if not name or name.lower() in seen:
+            continue
+        seen.add(name.lower())
+        out.append(
+            {
+                "name": name,
+                "country": "US",
+                "state": _strip_emails(str(item.get("state") or "")),
+                "homepage_url": _safe_http_url(str(item.get("homepage_url") or "")),
+                "ror_or_id": "",
+                "suggested_program": _strip_emails(str(item.get("suggested_program") or suggested_program)),
+                "suggested_term": term,
+                "priority_deadline": str(item.get("priority_deadline") or chosen_season["priority_deadline"]).strip(),
+                "final_deadline": str(item.get("final_deadline") or chosen_season["regular_deadline"]).strip(),
+                "course_start_date": str(item.get("course_start_date") or chosen_season.get("course_start_date", "")).strip(),
+                "intake_status": chosen_season["status"],
+                "suggested_route": suggested_route,
+                "funding_signal": _strip_emails(str(item.get("funding_signal") or _funding_signal(level, suggested_route))),
+                "source": "deepseek_web_search",
+            }
+        )
+        if len(out) >= limit:
+            break
+    return out
+
+
+def _fetch_deepseek_internships(
+    field: str,
+    query: str,
+    state: str,
+    chosen_season: dict[str, Any],
+    limit: int,
+    today: date,
+) -> list[dict[str, Any]]:
+    if not os.getenv("DEEPSEEK_API_KEY", "").strip():
+        return []
+    term = str(chosen_season.get("term") or "Summer 2027")
+    sys_prompt = (
+        "You are a U.S. J-1 international student internship researcher with live web search. "
+        "Return ONLY valid JSON with key 'internships' (array). Never return personal email addresses."
+    )
+    user_prompt = (
+        f"Today is {today.isoformat()}. Use live web search to find up to {limit} real U.S. J-1 internship host employers "
+        f"or U.S. Dept. of State designated J-1 sponsors for field '{field or query or 'Hospitality / Hotel Management'}' "
+        f"(keyword: '{query or 'any'}', state: '{state or 'any U.S. state'}') targeting {term}. "
+        "Return JSON strictly in this schema:\n"
+        '{"internships": [{"name": "Organization Name", "state": "Full US State or Multi-State", '
+        '"homepage_url": "https://...", "suggested_program": "J-1 track/role", '
+        '"host_type": "employer" | "j1_sponsor" | "live_listing", '
+        '"estimated_upfront_usd": 3500, "estimated_monthly_stipend_usd": 2500, '
+        '"housing_option": "included" | "subsidized" | "self_paid" | "unknown", '
+        '"affordability_tier": "affordable" | "moderate" | "expensive" | "verify", '
+        '"funding_signal": "Short factual stipend/fee note", "notes": "Concise verification note"}]}'
+    )
+    raw_q = f"US J-1 internship {field or query or 'hospitality'} international student sponsor {state} {term}".strip()
+    payload = _deepseek_web_json(sys_prompt, user_prompt, raw_q)
+    items = payload.get("internships") if isinstance(payload, dict) else (payload if isinstance(payload, list) else None)
+    if not isinstance(items, list):
+        return []
+
+    def _safe_int(val: Any, hi: int = 50000) -> int:
+        try:
+            n = int(float(str(val).replace(",", "").replace("$", "").strip()))
+            return max(0, min(hi, n))
+        except (TypeError, ValueError):
+            return 0
+
+    valid_host = {"employer", "j1_sponsor", "live_listing"}
+    valid_housing = {"included", "subsidized", "self_paid", "unknown"}
+    valid_tier = {"affordable", "moderate", "expensive", "verify"}
+
+    out: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        name = _strip_emails(str(item.get("name") or "")).strip()
+        if not name or name.lower() in seen:
+            continue
+        seen.add(name.lower())
+        ht = str(item.get("host_type") or "live_listing").strip().lower()
+        if ht not in valid_host:
+            ht = "live_listing"
+        ho = str(item.get("housing_option") or "unknown").strip().lower()
+        if ho not in valid_housing:
+            ho = "unknown"
+        tier = str(item.get("affordability_tier") or "verify").strip().lower()
+        if tier not in valid_tier:
+            tier = "verify"
+        out.append(
+            {
+                "name": name,
+                "country": "US",
+                "state": _strip_emails(str(item.get("state") or state or "USA")),
+                "homepage_url": _safe_http_url(str(item.get("homepage_url") or "")),
+                "ror_or_id": "",
+                "suggested_program": _strip_emails(str(item.get("suggested_program") or field or "J-1 Internship")),
+                "suggested_term": term,
+                "priority_deadline": chosen_season["priority_deadline"],
+                "final_deadline": chosen_season["regular_deadline"],
+                "course_start_date": chosen_season.get("course_start_date", ""),
+                "intake_status": chosen_season["status"],
+                "funding_signal": _strip_emails(str(item.get("funding_signal") or "")),
+                "recommended_route": "j1_sponsor_placement" if ht == "j1_sponsor" else "direct_host_plus_sponsor",
+                "suggested_route": "j1_sponsor_placement" if ht == "j1_sponsor" else "direct_host_plus_sponsor",
+                "source": "deepseek_web_search",
+                "host_type": ht,
+                "field": (field or "hospitality").strip(),
+                "estimated_upfront_usd": _safe_int(item.get("estimated_upfront_usd"), 25000),
+                "estimated_monthly_stipend_usd": _safe_int(item.get("estimated_monthly_stipend_usd"), 20000),
+                "housing_option": ho,
+                "affordability_tier": tier,
+                "notes": _strip_emails(
+                    str(item.get("notes") or "Live DeepSeek web result — verify current J-1 eligibility, fees, and stipend directly.")
+                ),
+            }
+        )
+        if len(out) >= limit:
+            break
+    return out
+
+
+def _fetch_deepseek_professors(
+    university: str,
+    topic: str,
+    limit: int,
+    today: date,
+) -> list[dict[str, Any]]:
+    if not os.getenv("DEEPSEEK_API_KEY", "").strip():
+        return []
+    sys_prompt = (
+        "You are an academic faculty research assistant with live web search. "
+        "Return ONLY valid JSON with key 'professors' (array). "
+        "CRITICAL: NEVER guess, infer, or return any email addresses anywhere in the response."
+    )
+    user_prompt = (
+        f"Today is {today.isoformat()}. Use live web search to find up to {limit} real, currently active professors "
+        f"or lab PIs at '{university}' researching '{topic or 'relevant faculty research'}'. "
+        "Include up to 2 recent publications and their official faculty/lab profile URL. Do NOT include any emails. "
+        "Return JSON strictly in this schema:\n"
+        '{"professors": [{"name": "Prof Full Name", "profile_url": "https://...", '
+        '"recent_papers": [{"title": "Paper Title", "year": 2025, "url": "https://..."}]}]}'
+    )
+    raw_q = f"{university} professor lab faculty {topic} recent publications".strip()
+    payload = _deepseek_web_json(sys_prompt, user_prompt, raw_q)
+    items = payload.get("professors") if isinstance(payload, dict) else (payload if isinstance(payload, list) else None)
+    if not isinstance(items, list):
+        return []
+
+    out: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        name = _strip_emails(str(item.get("name") or "")).strip()
+        if not name or name.lower() in seen:
+            continue
+        seen.add(name.lower())
+        raw_papers = item.get("recent_papers") or []
+        papers: list[dict[str, Any]] = []
+        if isinstance(raw_papers, list):
+            for pp in raw_papers[:2]:
+                if not isinstance(pp, dict):
+                    continue
+                ptitle = _strip_emails(str(pp.get("title") or "")).strip()
+                if not ptitle:
+                    continue
+                pyear = pp.get("year")
+                try:
+                    pyear_val: int | None = int(pyear) if pyear is not None and str(pyear).strip() else None
+                except (TypeError, ValueError):
+                    pyear_val = None
+                papers.append(
+                    {
+                        "title": ptitle,
+                        "year": pyear_val,
+                        "url": _safe_http_url(str(pp.get("url") or "")),
+                        "cited_by_count": 0,
+                    }
+                )
+        prof_url = _safe_http_url(str(item.get("profile_url") or item.get("homepage_url") or ""))
+        out.append(
+            {
+                "name": name,
+                "institution": university,
+                "openalex_id": "",
+                "openalex_url": prof_url,
+                "orcid": "",
+                "works_count": len(papers),
+                "cited_by_count": 0,
+                "recent_papers": papers,
+                "outreach_hook": _strip_emails(_build_outreach_hook(papers[0] if papers else None, topic)),
+                "email_verification_note": EMAIL_VERIFICATION_NOTE,
+            }
+        )
+        if len(out) >= limit:
+            break
+    return out
+
+
 def _fetch_tavily_internships(
     field: str,
     query: str,
@@ -1268,6 +1680,33 @@ def scan_internships(
         for item in pool[:clamped_limit]
     ]
 
+    ds_entries = _fetch_deepseek_internships(
+        field=field,
+        query=query,
+        state=state,
+        chosen_season=chosen_season,
+        limit=clamped_limit,
+        today=date.fromisoformat(seasonal["today"]),
+    )
+    if ds_entries:
+        if len(ds_entries) >= clamped_limit:
+            combined = ds_entries[:clamped_limit]
+            src_tag = "deepseek_web_search"
+        else:
+            seen_names = {e["name"].lower() for e in ds_entries}
+            deduped_curated = [e for e in entries if e["name"].lower() not in seen_names]
+            combined = (ds_entries + deduped_curated)[:clamped_limit]
+            src_tag = "deepseek_web_search+curated_j1"
+        return {
+            "source": src_tag,
+            "today": seasonal["today"],
+            "application_level": "internship",
+            "recommended_next_term": seasonal["recommended_next_term"],
+            "seasons": seasonal["seasons"],
+            "internships": combined,
+            "universities": combined,
+        }
+
     live_entries = _fetch_tavily_internships(
         field=field,
         query=query,
@@ -1329,6 +1768,25 @@ def scan_universities(
     suggested_program = _suggest_program(major, level)
     suggested_route = _suggest_route(major, level)
     funding_signal = _funding_signal(level, suggested_route)
+
+    ds_unis = _fetch_deepseek_universities(
+        query=query,
+        major=major,
+        level=level,
+        state=state,
+        chosen_season=chosen_season,
+        limit=clamped_limit,
+        today=date.fromisoformat(seasonal["today"]),
+    )
+    if ds_unis:
+        return {
+            "source": "deepseek_web_search",
+            "today": seasonal["today"],
+            "application_level": seasonal["application_level"],
+            "recommended_next_term": seasonal["recommended_next_term"],
+            "seasons": seasonal["seasons"],
+            "universities": ds_unis[:clamped_limit],
+        }
 
     source = "curated_fallback"
     raw_universities: list[dict[str, str]] = []
@@ -1484,6 +1942,24 @@ def scan_professors(
             topic=topic_query,
             reason="university name is required",
         )
+
+    ds_profs = _fetch_deepseek_professors(
+        university=uni_query,
+        topic=topic_query,
+        limit=clamped_limit,
+        today=datetime.now(timezone.utc).date(),
+    )
+    if ds_profs:
+        return {
+            "source": "deepseek_web_search",
+            "university": uni_query,
+            "topic": topic_query,
+            "professors": ds_profs,
+            "note": (
+                f"Found {len(ds_profs)} active researcher(s) at {uni_query} via DeepSeek Live Web Search"
+                f"{f' for {topic_query!r}' if topic_query else ''}. {EMAIL_VERIFICATION_NOTE}"
+            ),
+        }
 
     try:
         with _make_http_client() as client:

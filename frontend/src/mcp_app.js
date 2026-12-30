@@ -679,6 +679,8 @@ function setupView() {
 }
 
 function sourceBadge(src) {
+  if (src === "deepseek_web_search") return '<span class="pill ok">Live: DeepSeek Web</span>';
+  if (src === "deepseek_web_search+curated_j1") return '<span class="pill ok">Live: DeepSeek Web + J-1</span>';
   if (src === "openalex") return '<span class="pill ok">Live: OpenAlex</span>';
   if (src === "hipolabs") return '<span class="pill ok">Live: Hipolabs</span>';
   if (src === "live_web_tavily" || src === "live_web_tavily+curated_j1") return '<span class="pill ok">Live Web + J-1 Directory</span>';

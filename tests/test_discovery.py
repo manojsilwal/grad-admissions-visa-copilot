@@ -449,7 +449,7 @@ class TestScanProfessors(unittest.TestCase):
 
 class TestInternshipDiscovery(unittest.TestCase):
     def test_user_agent_and_normalize_level(self) -> None:
-        self.assertEqual(USER_AGENT, "grad-visa-mcp/0.8.1")
+        self.assertEqual(USER_AGENT, "grad-visa-mcp/0.8.2")
         for raw in ("internship", "intern", "j1", "j-1", "hospitality_intern", "trainee", "J-1"):
             self.assertEqual(_normalize_level(raw), "internship")
         self.assertEqual(_normalize_level("undergrad"), "undergraduate")
@@ -843,6 +843,158 @@ class TestInternshipDiscovery(unittest.TestCase):
         self.assertEqual(iby["Summer 2027"]["course_start_date"], "2027-05-15")
         self.assertEqual(iby["Summer 2027"]["course_start_window"], "May–Aug 2027")
         self.assertEqual(iby["Winter 2028"]["course_start_date"], "2027-12-01")
+
+    def test_deepseek_universities_live_and_fallback(self) -> None:
+        def ds_ok(request: httpx.Request) -> httpx.Response:
+            self.assertIn("api.deepseek.com/chat/completions", str(request.url))
+            body = json.loads(request.content.decode())
+            self.assertEqual(body["tools"], [{"type": "deepseek_web_search"}])
+            content = json.dumps(
+                {
+                    "universities": [
+                        {
+                            "name": "Cornell University",
+                            "state": "New York",
+                            "homepage_url": "https://foodscience.cals.cornell.edu/",
+                            "suggested_program": "MS Food Science",
+                            "priority_deadline": "2026-12-01",
+                            "final_deadline": "2027-01-15",
+                            "course_start_date": "2027-08-25",
+                            "funding_signal": "Graduate assistantships available",
+                        }
+                    ]
+                }
+            )
+            return httpx.Response(200, json={"choices": [{"message": {"content": f"```json\n{content}\n```"}}]})
+
+        with (
+            patch.dict("os.environ", {"DEEPSEEK_API_KEY": "ds_test_key"}, clear=False),
+            patch("app.discovery._make_deepseek_client", side_effect=_make_mock_client_factory(ds_ok)),
+        ):
+            res = scan_universities(major="MS Food Science", application_level="graduate", limit=4, today=date(2026, 12, 31))
+        self.assertEqual(res["source"], "deepseek_web_search")
+        self.assertEqual(res["universities"][0]["name"], "Cornell University")
+        self.assertEqual(res["universities"][0]["course_start_date"], "2027-08-25")
+
+        # Fallback to OpenAlex when DeepSeek fails
+        def ds_fail(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(500, text="server error")
+
+        def oa_ok(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(
+                200,
+                json={"results": [{"id": "https://openalex.org/I1", "display_name": "Purdue University", "geo": {"country_code": "US", "region": "Indiana"}, "homepage_url": "https://www.purdue.edu/"}]},
+            )
+
+        with (
+            patch.dict("os.environ", {"DEEPSEEK_API_KEY": "ds_test_key"}, clear=False),
+            patch("app.discovery._make_deepseek_client", side_effect=_make_mock_client_factory(ds_fail)),
+            patch("app.discovery._make_http_client", side_effect=_make_mock_client_factory(oa_ok)),
+        ):
+            fb = scan_universities(query="Purdue", limit=2, today=date(2026, 12, 31))
+        self.assertEqual(fb["source"], "openalex")
+
+    def test_deepseek_internships_live_and_fallback(self) -> None:
+        def ds_ok(request: httpx.Request) -> httpx.Response:
+            content = json.dumps(
+                {
+                    "internships": [
+                        {
+                            "name": "Four Seasons Resort Maui J-1",
+                            "state": "Hawaii",
+                            "homepage_url": "https://jobs.fourseasons.com/",
+                            "suggested_program": "Hospitality Operations J-1 Intern",
+                            "host_type": "employer",
+                            "estimated_upfront_usd": 4200,
+                            "estimated_monthly_stipend_usd": 2900,
+                            "housing_option": "subsidized",
+                            "affordability_tier": "moderate",
+                            "funding_signal": "Paid hourly stipend",
+                            "notes": "Contact hr@fourseasons.example for info",
+                        }
+                    ]
+                }
+            )
+            return httpx.Response(200, json={"choices": [{"message": {"content": content}}]})
+
+        with (
+            patch.dict("os.environ", {"DEEPSEEK_API_KEY": "ds_test_key"}, clear=False),
+            patch("app.discovery._make_deepseek_client", side_effect=_make_mock_client_factory(ds_ok)),
+        ):
+            res = scan_internships(field="Hotel Management", limit=4, today=date(2026, 12, 31))
+        self.assertEqual(res["source"], "deepseek_web_search+curated_j1")
+        self.assertEqual(res["internships"][0]["name"], "Four Seasons Resort Maui J-1")
+        self.assertNotIn("hr@fourseasons.example", res["internships"][0]["notes"])
+
+        # Fallback to curated on error
+        def ds_err(request: httpx.Request) -> httpx.Response:
+            raise httpx.ConnectTimeout("timeout")
+
+        with (
+            patch.dict("os.environ", {"DEEPSEEK_API_KEY": "ds_test_key"}, clear=False),
+            patch("app.discovery._make_deepseek_client", side_effect=_make_mock_client_factory(ds_err)),
+        ):
+            fb = scan_internships(field="Hotel Management", limit=4, today=date(2026, 12, 31))
+        self.assertEqual(fb["source"], "curated_j1_directory")
+
+    def test_deepseek_professors_strips_emails_and_two_step_fallback(self) -> None:
+        calls: list[str] = []
+
+        def two_step_handler(request: httpx.Request) -> httpx.Response:
+            url = str(request.url)
+            calls.append(url)
+            body = json.loads(request.content.decode())
+            if "/chat/completions" in url and body.get("tools"):
+                # Simulate inline tool not supported -> HTTP 400
+                return httpx.Response(400, text="unsupported tool")
+            if "/v1/tools/search" in url:
+                return httpx.Response(
+                    200,
+                    json={
+                        "results": [
+                            {
+                                "title": "Prof. Jane Doe - Purdue Food Science",
+                                "url": "https://ag.purdue.edu/department/foodsci/jane-doe",
+                                "snippet": "Active research in food safety.",
+                            }
+                        ]
+                    },
+                )
+            if "/chat/completions" in url:
+                content = json.dumps(
+                    {
+                        "professors": [
+                            {
+                                "name": "Jane Doe (jdoe@purdue.edu)",
+                                "profile_url": "https://ag.purdue.edu/department/foodsci/jane-doe",
+                                "recent_papers": [
+                                    {
+                                        "title": "Rapid Food Safety Sensors",
+                                        "year": 2025,
+                                        "url": "https://doi.org/10.1000/test",
+                                    }
+                                ],
+                            }
+                        ]
+                    }
+                )
+                return httpx.Response(200, json={"choices": [{"message": {"content": content}}]})
+            return httpx.Response(404)
+
+        with (
+            patch.dict("os.environ", {"DEEPSEEK_API_KEY": "ds_test_key"}, clear=False),
+            patch("app.discovery._make_deepseek_client", side_effect=_make_mock_client_factory(two_step_handler)),
+        ):
+            res = scan_professors("Purdue University", "food science", limit=3)
+
+        self.assertEqual(res["source"], "deepseek_web_search")
+        self.assertEqual(len(calls), 3)
+        self.assertIn("/v1/tools/search", calls[1])
+        self.assertEqual(len(res["professors"]), 1)
+        prof = res["professors"][0]
+        self.assertNotIn("@", json.dumps(res))
+        self.assertEqual(prof["email_verification_note"], EMAIL_VERIFICATION_NOTE)
+        self.assertEqual(prof["recent_papers"][0]["title"], "Rapid Food Safety Sensors")
 
 
 if __name__ == "__main__":
