@@ -449,7 +449,7 @@ class TestScanProfessors(unittest.TestCase):
 
 class TestInternshipDiscovery(unittest.TestCase):
     def test_user_agent_and_normalize_level(self) -> None:
-        self.assertEqual(USER_AGENT, "grad-visa-mcp/0.8.0")
+        self.assertEqual(USER_AGENT, "grad-visa-mcp/0.8.1")
         for raw in ("internship", "intern", "j1", "j-1", "hospitality_intern", "trainee", "J-1"):
             self.assertEqual(_normalize_level(raw), "internship")
         self.assertEqual(_normalize_level("undergrad"), "undergraduate")
@@ -635,6 +635,199 @@ class TestInternshipDiscovery(unittest.TestCase):
         self.assertEqual(broadmoor["state"], "Colorado")
         self.assertEqual(broadmoor["housing_option"], "included")
         self.assertEqual(broadmoor["affordability_tier"], "affordable")
+
+    def test_openalex_api_key_forwarded_when_set(self) -> None:
+        seen_params: list[dict[str, str]] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            seen_params.append(dict(request.url.params))
+            return httpx.Response(
+                200,
+                json={
+                    "results": [
+                        {
+                            "id": "https://openalex.org/I1",
+                            "display_name": "Purdue University",
+                            "geo": {"country_code": "US", "region": "Indiana"},
+                            "homepage_url": "https://www.purdue.edu/",
+                        }
+                    ]
+                },
+            )
+
+        with (
+            patch.dict("os.environ", {"OPENALEX_API_KEY": "oa_test_key_123"}, clear=False),
+            patch("app.discovery._make_http_client", side_effect=_make_mock_client_factory(handler)),
+        ):
+            res = scan_universities(query="Purdue", limit=2)
+        self.assertEqual(res["source"], "openalex")
+        self.assertEqual(seen_params[0].get("api_key"), "oa_test_key_123")
+
+        seen_params.clear()
+        with (
+            patch.dict("os.environ", {"OPENALEX_API_KEY": ""}, clear=False),
+            patch("app.discovery._make_http_client", side_effect=_make_mock_client_factory(handler)),
+        ):
+            scan_universities(query="Purdue", limit=2)
+        self.assertNotIn("api_key", seen_params[0])
+
+    def test_scan_professors_recency_filter_relevance_sort_and_fallback(self) -> None:
+        works_calls: list[dict[str, str]] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            url = str(request.url)
+            if "api.openalex.org/institutions" in url:
+                return httpx.Response(
+                    200,
+                    json={"results": [{"id": "https://openalex.org/I99", "display_name": "MIT"}]},
+                )
+            if "api.openalex.org/works" in url:
+                params = dict(request.url.params)
+                works_calls.append(params)
+                # First call (with publication_year filter) returns empty -> triggers fallback call
+                if "publication_year:>" in params.get("filter", ""):
+                    return httpx.Response(200, json={"results": []})
+                return httpx.Response(
+                    200,
+                    json={
+                        "results": [
+                            {
+                                "id": "https://openalex.org/W1",
+                                "display_name": "Classic ML Theory",
+                                "publication_year": 2018,
+                                "cited_by_count": 500,
+                                "authorships": [
+                                    {
+                                        "author": {"id": "https://openalex.org/A50", "display_name": "Dr. Grace Hopper"},
+                                        "institutions": [{"id": "https://openalex.org/I99"}],
+                                    }
+                                ],
+                            }
+                        ]
+                    },
+                )
+            if "api.openalex.org/authors" in url:
+                return httpx.Response(200, json={"results": []})
+            return httpx.Response(404)
+
+        with patch("app.discovery._make_http_client", side_effect=_make_mock_client_factory(handler)):
+            res = scan_professors("MIT", "machine learning", limit=4)
+
+        self.assertEqual(res["source"], "openalex")
+        self.assertEqual(len(works_calls), 2)
+        expected_gt = date.today().year - 6
+        self.assertIn(f"publication_year:>{expected_gt}", works_calls[0]["filter"])
+        self.assertEqual(works_calls[0]["sort"], "relevance_score:desc")
+        self.assertNotIn("publication_year:>", works_calls[1]["filter"])
+        self.assertEqual(works_calls[1]["sort"], "relevance_score:desc")
+        self.assertEqual(res["professors"][0]["name"], "Dr. Grace Hopper")
+
+    def test_state_only_openalex_universities_top100_and_supplemental(self) -> None:
+        inst_calls: list[dict[str, str]] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            params = dict(request.url.params)
+            inst_calls.append(params)
+            if params.get("per-page") == "100":
+                return httpx.Response(
+                    200,
+                    json={
+                        "results": [
+                            {
+                                "id": "https://openalex.org/I1",
+                                "display_name": "Stanford University",
+                                "geo": {"country_code": "US", "region": "California"},
+                                "homepage_url": "https://www.stanford.edu/",
+                            },
+                            {
+                                "id": "https://openalex.org/I2",
+                                "display_name": "MIT",
+                                "geo": {"country_code": "US", "region": "Massachusetts"},
+                                "homepage_url": "https://www.mit.edu/",
+                            },
+                        ]
+                    },
+                )
+            return httpx.Response(
+                200,
+                json={
+                    "results": [
+                        {
+                            "id": "https://openalex.org/I1",
+                            "display_name": "Stanford University",
+                            "geo": {"country_code": "US", "region": "California"},
+                            "homepage_url": "https://www.stanford.edu/",
+                        },
+                        {
+                            "id": "https://openalex.org/I3",
+                            "display_name": "University of California, Berkeley",
+                            "geo": {"country_code": "US", "region": "California"},
+                            "homepage_url": "https://www.berkeley.edu/",
+                        },
+                    ]
+                },
+            )
+
+        with patch("app.discovery._make_http_client", side_effect=_make_mock_client_factory(handler)):
+            res = scan_universities(query="", major="CS", application_level="undergraduate", state="CA", limit=2)
+
+        self.assertEqual(res["source"], "openalex")
+        self.assertEqual(len(inst_calls), 2)
+        self.assertEqual(inst_calls[0].get("sort"), "cited_by_count:desc")
+        self.assertEqual(inst_calls[0].get("per-page"), "100")
+        self.assertEqual(inst_calls[1].get("search"), "California")
+        names = [u["name"] for u in res["universities"]]
+        self.assertEqual(names, ["Stanford University", "University of California, Berkeley"])
+
+    def test_scan_internships_tavily_live_and_fallback(self) -> None:
+        def ok_handler(request: httpx.Request) -> httpx.Response:
+            self.assertEqual(str(request.url), "https://api.tavily.com/search")
+            body = json.loads(request.content.decode())
+            self.assertEqual(body["api_key"], "tvly_test")
+            return httpx.Response(
+                200,
+                json={
+                    "results": [
+                        {
+                            "title": "Marriott J-1 Hospitality Intern 2027",
+                            "url": "https://jobs.example.com/marriott-j1",
+                            "content": "Paid 12-month front desk rotation for international hospitality students.",
+                        }
+                    ]
+                },
+            )
+
+        with (
+            patch.dict("os.environ", {"TAVILY_API_KEY": "tvly_test"}, clear=False),
+            patch("app.discovery._make_http_client", side_effect=_make_mock_client_factory(ok_handler)),
+        ):
+            live_res = scan_internships(field="hospitality", limit=4, today=date(2026, 12, 30))
+
+        self.assertEqual(live_res["source"], "live_web_tavily+curated_j1")
+        self.assertEqual(len(live_res["internships"]), 4)
+        first = live_res["internships"][0]
+        self.assertEqual(first["source"], "live_web_tavily")
+        self.assertEqual(first["host_type"], "live_listing")
+        self.assertEqual(first["homepage_url"], "https://jobs.example.com/marriott-j1")
+
+        # Error falls back cleanly to curated_j1_directory
+        def err_handler(request: httpx.Request) -> httpx.Response:
+            raise httpx.ConnectTimeout("boom")
+
+        with (
+            patch.dict("os.environ", {"TAVILY_API_KEY": "tvly_test"}, clear=False),
+            patch("app.discovery._make_http_client", side_effect=_make_mock_client_factory(err_handler)),
+        ):
+            fb_res = scan_internships(field="hospitality", limit=4, today=date(2026, 12, 30))
+        self.assertEqual(fb_res["source"], "curated_j1_directory")
+
+        # Unset key returns curated_j1_directory without HTTP call
+        with (
+            patch.dict("os.environ", {"TAVILY_API_KEY": ""}, clear=False),
+            patch("app.discovery._make_http_client", side_effect=AssertionError("should not call HTTP")),
+        ):
+            unset_res = scan_internships(field="hospitality", limit=4, today=date(2026, 12, 30))
+        self.assertEqual(unset_res["source"], "curated_j1_directory")
 
 
 if __name__ == "__main__":

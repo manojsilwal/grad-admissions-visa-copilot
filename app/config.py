@@ -33,7 +33,7 @@ def _parse_pem(value: str | None) -> str:
 @dataclass(frozen=True)
 class Settings:
     app_name: str = field(default_factory=lambda: os.getenv("APP_NAME", "Grad & Visa Remote MCP Server"))
-    app_version: str = field(default_factory=lambda: os.getenv("APP_VERSION", "0.8.0"))
+    app_version: str = field(default_factory=lambda: os.getenv("APP_VERSION", "0.8.1"))
     public_base_url: str = field(
         default_factory=lambda: os.getenv("PUBLIC_BASE_URL", "").strip().rstrip("/")
     )
@@ -86,6 +86,10 @@ class Settings:
     oidc_issuer: str = field(default_factory=lambda: os.getenv("OIDC_ISSUER", "").strip())
     oidc_audience: str = field(default_factory=lambda: os.getenv("OIDC_AUDIENCE", "").strip())
     oidc_jwks_url: str = field(default_factory=lambda: os.getenv("OIDC_JWKS_URL", "").strip())
+
+    # Optional external discovery & web search API keys
+    openalex_api_key: str = field(default_factory=lambda: os.getenv("OPENALEX_API_KEY", "").strip())
+    tavily_api_key: str = field(default_factory=lambda: os.getenv("TAVILY_API_KEY", "").strip())
 
     # CORS (comma-separated origins; allow_credentials is automatically False when "*" is present)
     cors_origins: list[str] = field(

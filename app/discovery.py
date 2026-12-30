@@ -2,19 +2,21 @@
 
 from __future__ import annotations
 
+import os
 import re
 from datetime import date, datetime, timezone
 from typing import Any
 
 import httpx
 
-USER_AGENT = "grad-visa-mcp/0.8.0"
+USER_AGENT = "grad-visa-mcp/0.8.1"
 HTTP_TIMEOUT_SECONDS = 8.0
 
 OPENALEX_INSTITUTIONS_URL = "https://api.openalex.org/institutions"
 OPENALEX_WORKS_URL = "https://api.openalex.org/works"
 OPENALEX_AUTHORS_URL = "https://api.openalex.org/authors"
 HIPOLABS_SEARCH_URL = "http://universities.hipolabs.com/search"
+TAVILY_SEARCH_URL = "https://api.tavily.com/search"
 
 EMAIL_VERIFICATION_NOTE = (
     "Verify official .edu faculty email on the university department directory before sending."
@@ -854,33 +856,22 @@ def _make_http_client() -> httpx.Client:
     )
 
 
-def _fetch_openalex_universities(
-    client: httpx.Client,
-    query: str,
+def _openalex_params(params: dict[str, Any]) -> dict[str, Any]:
+    out = dict(params)
+    api_key = os.getenv("OPENALEX_API_KEY", "").strip()
+    if api_key:
+        out["api_key"] = api_key
+    return out
+
+
+def _parse_openalex_institutions(
+    results: list[Any],
     filter_full: str,
     filter_abbr: str,
     limit: int,
-) -> list[dict[str, str]]:
-    per_page = min(50, max(limit * 3 if filter_full else limit, limit))
-    params: dict[str, Any] = {
-        "filter": "country_code:US,type:education",
-        "per-page": per_page,
-    }
-    cleaned_query = (query or "").strip()
-    if cleaned_query:
-        params["search"] = cleaned_query
-    elif filter_full:
-        params["search"] = filter_full.title()
-    else:
-        params["sort"] = "cited_by_count:desc"
-
-    resp = client.get(OPENALEX_INSTITUTIONS_URL, params=params)
-    resp.raise_for_status()
-    payload = resp.json()
-    results = payload.get("results") or []
-
-    parsed: list[dict[str, str]] = []
-    seen: set[str] = set()
+    seen: set[str],
+    parsed: list[dict[str, str]],
+) -> None:
     for item in results:
         if not isinstance(item, dict):
             continue
@@ -906,6 +897,57 @@ def _fetch_openalex_universities(
         )
         if len(parsed) >= limit:
             break
+
+
+def _fetch_openalex_universities(
+    client: httpx.Client,
+    query: str,
+    filter_full: str,
+    filter_abbr: str,
+    limit: int,
+) -> list[dict[str, str]]:
+    cleaned_query = (query or "").strip()
+    parsed: list[dict[str, str]] = []
+    seen: set[str] = set()
+
+    if not cleaned_query and filter_full:
+        top_params: dict[str, Any] = {
+            "filter": "country_code:US,type:education",
+            "sort": "cited_by_count:desc",
+            "per-page": 100,
+        }
+        top_resp = client.get(OPENALEX_INSTITUTIONS_URL, params=_openalex_params(top_params))
+        top_resp.raise_for_status()
+        top_results = (top_resp.json() or {}).get("results") or []
+        _parse_openalex_institutions(top_results, filter_full, filter_abbr, limit, seen, parsed)
+
+        if len(parsed) < limit:
+            supp_params: dict[str, Any] = {
+                "filter": "country_code:US,type:education",
+                "search": filter_full.title(),
+                "per-page": min(50, limit * 3),
+            }
+            supp_resp = client.get(OPENALEX_INSTITUTIONS_URL, params=_openalex_params(supp_params))
+            supp_resp.raise_for_status()
+            supp_results = (supp_resp.json() or {}).get("results") or []
+            _parse_openalex_institutions(supp_results, filter_full, filter_abbr, limit, seen, parsed)
+        return parsed
+
+    per_page = min(50, max(limit * 3 if filter_full else limit, limit))
+    params: dict[str, Any] = {
+        "filter": "country_code:US,type:education",
+        "per-page": per_page,
+    }
+    if cleaned_query:
+        params["search"] = cleaned_query
+    else:
+        params["sort"] = "cited_by_count:desc"
+
+    resp = client.get(OPENALEX_INSTITUTIONS_URL, params=_openalex_params(params))
+    resp.raise_for_status()
+    payload = resp.json()
+    results = payload.get("results") or []
+    _parse_openalex_institutions(results, filter_full, filter_abbr, limit, seen, parsed)
     return parsed
 
 
@@ -1033,6 +1075,82 @@ def _internship_entry_matches_text(entry: dict[str, Any], text: str, detected_fi
     return False
 
 
+def _fetch_tavily_internships(
+    field: str,
+    query: str,
+    state: str,
+    chosen_season: dict[str, Any],
+    limit: int,
+) -> list[dict[str, Any]]:
+    api_key = os.getenv("TAVILY_API_KEY", "").strip()
+    if not api_key:
+        return []
+    term = str(chosen_season.get("term") or "").strip()
+    search_q = f"US J-1 internship {field or query or 'hospitality'} international student {state} {term}".strip()
+    max_results = max(1, min(5, int(limit)))
+    try:
+        with _make_http_client() as client:
+            resp = client.post(
+                TAVILY_SEARCH_URL,
+                json={
+                    "api_key": api_key,
+                    "query": search_q,
+                    "max_results": max_results,
+                    "search_depth": "basic",
+                },
+            )
+            resp.raise_for_status()
+            payload = resp.json() or {}
+    except Exception:
+        return []
+
+    raw_results = payload.get("results") or []
+    if not isinstance(raw_results, list):
+        return []
+
+    live_entries: list[dict[str, Any]] = []
+    seen_urls: set[str] = set()
+    for item in raw_results:
+        if not isinstance(item, dict):
+            continue
+        title = (item.get("title") or "").strip()
+        url = (item.get("url") or "").strip()
+        snippet = re.sub(r"\s+", " ", (item.get("content") or "").strip())
+        if not title or not url or url.lower() in seen_urls:
+            continue
+        seen_urls.add(url.lower())
+        if len(snippet) > 180:
+            snippet = snippet[:177].rstrip() + "..."
+        live_entries.append(
+            {
+                "name": title[:120],
+                "country": "US",
+                "state": (state or "USA").strip(),
+                "homepage_url": url,
+                "ror_or_id": "",
+                "suggested_program": (field or query or "J-1 Internship").strip(),
+                "suggested_term": chosen_season["term"],
+                "priority_deadline": chosen_season["priority_deadline"],
+                "final_deadline": chosen_season["regular_deadline"],
+                "intake_status": chosen_season["status"],
+                "funding_signal": snippet,
+                "recommended_route": "direct_host_plus_sponsor",
+                "suggested_route": "direct_host_plus_sponsor",
+                "source": "live_web_tavily",
+                "host_type": "live_listing",
+                "field": (field or "hospitality").strip(),
+                "estimated_upfront_usd": 0,
+                "estimated_monthly_stipend_usd": 0,
+                "housing_option": "unknown",
+                "affordability_tier": "verify",
+                "notes": "Live web search listing — verify J-1 sponsor eligibility, stipend, and fees directly.",
+            }
+        )
+        if len(live_entries) >= max_results:
+            break
+    return live_entries
+
+
 def scan_internships(
     query: str = "",
     field: str = "",
@@ -1124,6 +1242,25 @@ def scan_internships(
         }
         for item in pool[:clamped_limit]
     ]
+
+    live_entries = _fetch_tavily_internships(
+        field=field,
+        query=query,
+        state=state,
+        chosen_season=chosen_season,
+        limit=clamped_limit,
+    )
+    if live_entries:
+        combined = (live_entries + entries)[:clamped_limit]
+        return {
+            "source": "live_web_tavily+curated_j1",
+            "today": seasonal["today"],
+            "application_level": "internship",
+            "recommended_next_term": seasonal["recommended_next_term"],
+            "seasons": seasonal["seasons"],
+            "internships": combined,
+            "universities": combined,
+        }
 
     return {
         "source": "curated_j1_directory",
@@ -1247,10 +1384,12 @@ def _enrich_author_metrics(
     try:
         resp = client.get(
             OPENALEX_AUTHORS_URL,
-            params={
-                "filter": f"openalex_id:{'|'.join(short_ids)}",
-                "per-page": len(short_ids),
-            },
+            params=_openalex_params(
+                {
+                    "filter": f"openalex_id:{'|'.join(short_ids)}",
+                    "per-page": len(short_ids),
+                }
+            ),
         )
         resp.raise_for_status()
         payload = resp.json()
@@ -1324,11 +1463,13 @@ def scan_professors(
         with _make_http_client() as client:
             inst_resp = client.get(
                 OPENALEX_INSTITUTIONS_URL,
-                params={
-                    "filter": "country_code:US",
-                    "search": uni_query,
-                    "per-page": 3,
-                },
+                params=_openalex_params(
+                    {
+                        "filter": "country_code:US",
+                        "search": uni_query,
+                        "per-page": 3,
+                    }
+                ),
             )
             inst_resp.raise_for_status()
             inst_results = (inst_resp.json() or {}).get("results") or []
@@ -1359,17 +1500,31 @@ def scan_professors(
                     "matched institution lacked an OpenAlex ID",
                 )
 
+            min_year = date.today().year - 5
+            works_sort = "relevance_score:desc" if topic_query else "cited_by_count:desc"
             works_params: dict[str, Any] = {
-                "filter": f"authorships.institutions.id:{inst_short_id}",
-                "sort": "cited_by_count:desc",
+                "filter": f"authorships.institutions.id:{inst_short_id},publication_year:>{min_year - 1}",
+                "sort": works_sort,
                 "per-page": 25,
             }
             if topic_query:
                 works_params["search"] = topic_query
 
-            works_resp = client.get(OPENALEX_WORKS_URL, params=works_params)
+            works_resp = client.get(OPENALEX_WORKS_URL, params=_openalex_params(works_params))
             works_resp.raise_for_status()
             works_results = (works_resp.json() or {}).get("results") or []
+
+            if not works_results:
+                fallback_works_params: dict[str, Any] = {
+                    "filter": f"authorships.institutions.id:{inst_short_id}",
+                    "sort": works_sort,
+                    "per-page": 25,
+                }
+                if topic_query:
+                    fallback_works_params["search"] = topic_query
+                works_resp = client.get(OPENALEX_WORKS_URL, params=_openalex_params(fallback_works_params))
+                works_resp.raise_for_status()
+                works_results = (works_resp.json() or {}).get("results") or []
 
             authors_map: dict[str, dict[str, Any]] = {}
             for work in works_results:

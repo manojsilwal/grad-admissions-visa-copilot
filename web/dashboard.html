@@ -481,7 +481,7 @@ const CUSTOM_SENTINEL = '__custom__';
 /* ================= state ================= */
 const S = {
   authed: null, me: null, ws: null, sync: null, seasons: null, view: 'home', wizard: null, wizardDismissed: false,
-  disc: { query: '', major: '', season: '', state: '', uni: '', topic: '', unis: null, profs: null, srcU: '', srcP: '', noteP: '', busyU: false, busyP: false, seasonSel: '' },
+  disc: { query: '', major: '', season: '', state: '', uni: '', topic: '', unis: null, profs: null, srcU: '', srcP: '', noteP: '', busyU: false, busyP: false, init: false },
   draftId: null, question: null, cat: 'program_fit', score: 4, taskFilter: 'all', timer: null, stale: false, pulledAt: 0, uploading: false, docPane: 'admissions', docStatusFilter: 'all', uploadDrawerOpen: false, addDocOpen: false, attachDocId: '', syncingDocs: false,
   simOpen: false, simBusy: false, simResult: null, sim: null,
   theme: localStorage.getItem('gv_theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
@@ -957,10 +957,24 @@ function setupView() {
     ${ug ? `<div class="card"><div class="card-h">${ic('file')}<h2>Document readiness</h2></div>${UG_DOCS.map(([k, label, icon]) => `<div class="item"><span class="ico" style="width:30px;height:30px">${ic(icon, 'sm')}</span><div class="grow t" style="font-size:13px">${esc(label)}</div>${pill(rd[k] || 'missing')}</div>`).join('')}<div class="row mt"><button class="btn ghost sm" data-a="wiz-start" data-step="3">Update readiness</button></div></div>` : geminiCard()}</div>`;
 }
 
+function sourceBadge(src) {
+  if (src === 'openalex') return '<span class="pill ok">Live: OpenAlex</span>';
+  if (src === 'hipolabs') return '<span class="pill ok">Live: Hipolabs</span>';
+  if (src === 'live_web_tavily' || src === 'live_web_tavily+curated_j1') return '<span class="pill ok">Live Web + J-1 Directory</span>';
+  if (src === 'curated_j1_directory') return '<span class="pill info">Curated J-1 Directory</span>';
+  if (src === 'curated_fallback') return '<span class="pill warn">Offline Fallback · Curated</span>';
+  if (src === 'fallback') return '<span class="pill warn">Live Lookup Unavailable</span>';
+  return '';
+}
+
 function discoverView() {
   const d = S.disc, p = P(); const lvl = level(); const intern = lvl === 'internship';
-  if (!d.query && !d.major) { d.major = profileTarget(p) || ''; }
-  if (!d.uni) d.uni = T().universities[0]?.name || ''; if (!d.topic) d.topic = profileTarget(p) || '';
+  if (!d.init) {
+    if (!d.query && !d.major) { d.major = profileTarget(p) || ''; }
+    if (!d.uni) d.uni = T().universities[0]?.name || '';
+    if (!d.topic) d.topic = profileTarget(p) || '';
+    d.init = true;
+  }
   const have = new Set(T().universities.map(u => u.name.toLowerCase()));
   const uniCards = d.busyU ? '<div class="skel"></div><div class="skel"></div>' : d.unis === null ? `<div class="empty">${ic('search')}${intern ? 'Search to scan curated internship hosts &amp; J-1 designated sponsors' : 'Search to scan live U.S. universities'}</div>` : d.unis.length ? `<div class="schools">${d.unis.map((u, i) => { const added = have.has(u.name.toLowerCase());
     const finMeta = intern ? `<div class="row">
@@ -981,11 +995,11 @@ function discoverView() {
     ${papers.map(pp => `<div class="small">• ${safeUrl(pp.url) ? `<a style="color:var(--brand);text-decoration:none" href="${esc(safeUrl(pp.url))}" target="_blank" rel="noopener noreferrer">${esc(pp.title)}</a>` : esc(pp.title)} <span class="muted">${esc(pp.year || '')}</span></div>`).join('')}
     <div class="small muted" style="background:var(--surface2);padding:8px 10px;border-radius:10px">${esc(f.email_verification_note || 'Verify the official .edu email before sending.')}</div>
     <div class="row between" style="margin-top:auto">${safeUrl(f.openalex_url) ? `<a class="small" style="color:var(--brand);font-weight:700;text-decoration:none" href="${esc(safeUrl(f.openalex_url))}" target="_blank" rel="noopener noreferrer">Profile ${ic('ext', 'sm')}</a>` : '<span></span>'}<button class="btn sm" data-a="prof-draft" data-i="${i}">${ic('mail', 'sm')} Draft email</button></div></div>`; }).join('')}</div>` : `<div class="empty">${ic('users')}${esc(d.noteP || 'No matching researchers found.')}</div>`;
-  return `<div class="card"><div class="card-h">${ic('clock')}<h2>${intern ? 'J-1 internship windows' : 'Live intake calendar'}</h2><span class="spacer"></span><span class="small muted">Ordered by application deadline</span><span class="pill brand">${levelLabel(lvl)}</span></div>${seasonsHtml()}</div>
-  <div class="card mt"><div class="card-h">${ic(intern ? 'brief' : 'landmark')}<h2>${intern ? 'Find Internship Hosts &amp; J-1 Sponsors' : 'Find universities'}</h2></div><form data-form="scan-unis"><div class="fgrid"><label class="f">Keyword<input name="query" value="${esc(d.query)}" placeholder="${intern ? 'e.g. Marriott, HRC, Hilton' : 'e.g. Purdue'}" /></label><label class="f">${intern ? 'Field / role' : 'Major'}<input name="major" list="discoverMajors" value="${esc(d.major)}" placeholder="${intern ? 'e.g. Hotel Management, Culinary, Software' : 'e.g. Food Science, Computer Science'}" /><datalist id="discoverMajors">${flatOpts(GOAL_GROUPS[lvl] || GOAL_GROUPS.graduate).map(m => `<option value="${esc(m)}"></option>`).join('')}</datalist></label>
+  return `<div class="card"><div class="card-h">${ic('clock')}<h2>${intern ? 'J-1 internship windows' : 'Intake calendar (UTC)'}</h2><span class="spacer"></span><span class="small muted">Estimated deadlines · verify on official site</span><span class="pill brand">${levelLabel(lvl)}</span></div>${seasonsHtml()}</div>
+  <div class="card mt"><div class="card-h">${ic(intern ? 'brief' : 'landmark')}<h2>${intern ? 'Find Internship Hosts &amp; J-1 Sponsors' : 'Find universities'}</h2><span class="spacer"></span>${d.unis !== null ? sourceBadge(d.srcU) : ''}</div><form data-form="scan-unis"><div class="fgrid"><label class="f">Keyword<input name="query" value="${esc(d.query)}" placeholder="${intern ? 'e.g. Marriott, HRC, Hilton' : 'e.g. Purdue'}" /></label><label class="f">${intern ? 'Field / role' : 'Target program (labels results)'}<input name="major" list="discoverMajors" value="${esc(d.major)}" placeholder="${intern ? 'e.g. Hotel Management, Culinary, Software' : 'e.g. Food Science, Computer Science'}" /><datalist id="discoverMajors">${flatOpts(GOAL_GROUPS[lvl] || GOAL_GROUPS.graduate).map(m => `<option value="${esc(m)}"></option>`).join('')}</datalist></label>
     <label class="f">Season<select name="season"><option value="">Any</option>${['fall', 'spring', 'summer', 'winter'].map(s => `<option value="${s}" ${d.season === s ? 'selected' : ''}>${s[0].toUpperCase() + s.slice(1)}</option>`).join('')}</select></label><label class="f">State (optional)<input name="state" value="${esc(d.state)}" placeholder="${intern ? 'e.g. FL, CA, CO' : 'e.g. IN'}" /></label></div>
     <div class="row" style="margin-top:12px"><button class="btn" ${d.busyU ? 'disabled' : ''}>${ic('search', 'sm')} ${intern ? 'Scan hosts & sponsors' : 'Scan universities'}</button>${intern ? `<span class="small muted">Shows stipend, upfront fees, housing &amp; affordability tier</span>` : ''}</div></form><div class="mt">${uniCards}</div></div>
-  ${lvl === 'graduate' ? `<div class="card mt"><div class="card-h">${ic('users')}<h2>Find professors &amp; labs</h2></div><form data-form="scan-profs"><div class="fgrid"><label class="f">University<input name="uni" value="${esc(d.uni)}" placeholder="e.g. Purdue University" required /></label><label class="f">Research topic<input name="topic" value="${esc(d.topic)}" placeholder="e.g. machine learning" required /></label></div>
+  ${lvl === 'graduate' ? `<div class="card mt"><div class="card-h">${ic('users')}<h2>Find professors &amp; labs</h2><span class="spacer"></span>${d.profs !== null ? sourceBadge(d.srcP) : ''}</div><form data-form="scan-profs"><div class="fgrid"><label class="f">University<input name="uni" value="${esc(d.uni)}" placeholder="e.g. Purdue University" required /></label><label class="f">Research topic<input name="topic" value="${esc(d.topic)}" placeholder="e.g. machine learning" required /></label></div>
     <div class="row" style="margin-top:12px"><button class="btn" ${d.busyP ? 'disabled' : ''}>${ic('search', 'sm')} Find researchers</button><span class="small muted">Live from OpenAlex · emails are never guessed</span></div></form><div class="mt">${profCards}</div></div>` : ''}`;
 }
 
@@ -1485,10 +1499,10 @@ document.addEventListener('drop', ev => {
 document.addEventListener('submit', async ev => {
   const f = ev.target.closest('[data-form]'); if (!f) return; ev.preventDefault(); const k = f.dataset.form, v = form(f), id = f.dataset.id;
   if (k === 'scan-unis') { Object.assign(S.disc, { query: v.query || '', major: v.major || '', season: v.season || '', state: v.state || '', busyU: true }); render();
-    try { const o = await api('/api/discover', { method: 'POST', body: { mode: 'universities', application_level: level(), query: S.disc.query, major_or_topic: S.disc.major, season: S.disc.season || null, state: S.disc.state, limit: 8 } }); S.disc.unis = o.universities_found || []; S.disc.srcU = o.sources?.universities || ''; } catch (e) { toast(e.message, 'err'); S.disc.unis = []; }
+    try { const o = await api('/api/discover', { method: 'POST', body: { mode: 'universities', application_level: level(), query: S.disc.query, major_or_topic: S.disc.major, season: S.disc.season || null, state: S.disc.state, limit: 8 } }); S.disc.unis = o.universities_found || []; S.disc.srcU = o.sources?.universities || ''; } catch (e) { toast(e.message, 'err'); S.disc.unis = []; S.disc.srcU = 'fallback'; }
     S.disc.busyU = false; render(); }
-  if (k === 'scan-profs') { Object.assign(S.disc, { uni: v.uni, topic: v.topic, busyP: true }); render();
-    try { const o = await api('/api/discover', { method: 'POST', body: { mode: 'professors', application_level: 'graduate', university_for_professors: v.uni, major_or_topic: v.topic, limit: 6 } }); S.disc.profs = o.professors_found || []; S.disc.noteP = o.sources?.professors_note || ''; } catch (e) { toast(e.message, 'err'); S.disc.profs = []; }
+  if (k === 'scan-profs') { Object.assign(S.disc, { uni: v.uni, topic: v.topic, noteP: '', busyP: true }); render();
+    try { const o = await api('/api/discover', { method: 'POST', body: { mode: 'professors', application_level: 'graduate', university_for_professors: v.uni, major_or_topic: v.topic, limit: 6 } }); S.disc.profs = o.professors_found || []; S.disc.srcP = o.sources?.professors || ''; S.disc.noteP = o.sources?.professors_note || ''; } catch (e) { toast(e.message, 'err'); S.disc.profs = []; S.disc.srcP = 'fallback'; }
     S.disc.busyP = false; render(); }
   if (k === 'add-school') await act('manage_applications', { universities: [{ name: v.name, program: v.program, term: P()?.target_term || 'Fall 2027', phase: 'prep', priority_deadline: v.priority_deadline || null, final_deadline: v.final_deadline || null, generate_requirements: true }] }, 'School added with tailored requirements');
   if (k === 'add-doc') { await act('manage_applications', { documents: [{ title: v.title, bucket: v.bucket, status: 'missing', university_id: v.university_id || null, requirement_level: v.requirement_level || 'required', category: v.category || 'general' }] }, 'Document added'); S.addDocOpen = false; render(); }

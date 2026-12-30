@@ -201,6 +201,8 @@ const S = {
     seasons: [],
     unis: null,
     profs: null,
+    srcU: "",
+    srcP: "",
     query: "",
     major: "",
     season: "",
@@ -210,6 +212,7 @@ const S = {
     noteP: "",
     busyU: false,
     busyP: false,
+    init: false,
   },
 };
 
@@ -333,9 +336,15 @@ function hydrateFromStructured(sc) {
   if (sc.today) S.disc.today = sc.today;
   if (sc.recommended_next_term) S.disc.recommended_next_term = sc.recommended_next_term;
   if (Array.isArray(sc.seasons)) S.disc.seasons = sc.seasons;
-  if (Array.isArray(sc.universities_found)) S.disc.unis = sc.universities_found;
-  if (Array.isArray(sc.professors_found)) S.disc.profs = sc.professors_found;
-  if (sc.sources?.professors_note) S.disc.noteP = sc.sources.professors_note;
+  if ((sc.sources && "universities" in sc.sources) || (Array.isArray(sc.universities_found) && sc.universities_found.length > 0)) {
+    S.disc.unis = Array.isArray(sc.universities_found) ? sc.universities_found : [];
+    S.disc.srcU = sc.sources?.universities || "";
+  }
+  if ((sc.sources && "professors" in sc.sources) || (Array.isArray(sc.professors_found) && sc.professors_found.length > 0)) {
+    S.disc.profs = Array.isArray(sc.professors_found) ? sc.professors_found : [];
+    S.disc.srcP = sc.sources?.professors || "";
+    S.disc.noteP = sc.sources?.professors_note || "";
+  }
   if (S.ws?.onboarding_required && !S.wizardDismissed && !S.wizard && S.view === "home") {
     S.view = "setup";
     startWizard(0);
@@ -667,23 +676,36 @@ function setupView() {
     ${p.route_guidance ? `<p class="small muted mt">${esc(p.route_guidance)}</p>` : ""}</div>`;
 }
 
+function sourceBadge(src) {
+  if (src === "openalex") return '<span class="pill ok">Live: OpenAlex</span>';
+  if (src === "hipolabs") return '<span class="pill ok">Live: Hipolabs</span>';
+  if (src === "live_web_tavily" || src === "live_web_tavily+curated_j1") return '<span class="pill ok">Live Web + J-1 Directory</span>';
+  if (src === "curated_j1_directory") return '<span class="pill info">Curated J-1 Directory</span>';
+  if (src === "curated_fallback") return '<span class="pill warn">Offline Fallback · Curated</span>';
+  if (src === "fallback") return '<span class="pill warn">Live Lookup Unavailable</span>';
+  return "";
+}
+
 function discoverView() {
   const d = S.disc;
   const lvl = level();
   const intern = lvl === "internship";
-  if (!d.major) d.major = profileTarget(P()) || "";
-  if (!d.uni) d.uni = T().universities[0]?.name || "";
-  if (!d.topic) d.topic = profileTarget(P()) || "";
+  if (!d.init) {
+    if (!d.major) d.major = profileTarget(P()) || "";
+    if (!d.uni) d.uni = T().universities[0]?.name || "";
+    if (!d.topic) d.topic = profileTarget(P()) || "";
+    d.init = true;
+  }
   const have = new Set(T().universities.map((u) => u.name.toLowerCase()));
   const seasonHtml = d.seasons.length
     ? `<div class="seasons">${d.seasons.slice(0, 6).map((s) => `<div class="season ${s.term === d.recommended_next_term ? "rec" : ""} ${s.status === "closed" ? "closed" : ""}"><div class="row between">${pill(s.status)}${s.term === d.recommended_next_term ? '<span class="pill brand">Recommended</span>' : ""}</div><div class="tt">${esc(s.term)}</div><div class="small muted">Priority ${esc(s.priority_deadline)}</div><div class="small muted">Final ${esc(s.regular_deadline)}</div></div>`).join("")}</div>`
-    : `<div class="row"><button type="button" class="btn sm ghost" data-a="scan-seasons">${ic("clock", "sm")} Load live intake calendar</button></div>`;
-  return `<div class="card"><div class="card-h">${ic("clock")}<h2>${intern ? "J-1 internship windows" : "Live intake calendar"}</h2><span class="spacer"></span><span class="pill brand">${levelLabel(lvl)}</span></div>${seasonHtml}</div>
-    <div class="card mt"><div class="card-h">${ic(intern ? "brief" : "landmark")}<h2>${intern ? "Find Internship Hosts &amp; J-1 Sponsors" : "Find universities"}</h2></div>
-      <form data-form="scan-unis"><div class="fgrid"><label class="f">Keyword<input name="query" value="${esc(d.query)}" placeholder="${intern ? "e.g. Marriott, HRC" : "e.g. Purdue"}" /></label><label class="f">${intern ? "Field" : "Major"}<input name="major" list="mcpDiscoverMajors" value="${esc(d.major)}" /><datalist id="mcpDiscoverMajors">${flatOpts(GOAL_GROUPS[lvl] || GOAL_GROUPS.graduate).map((m) => `<option value="${esc(m)}"></option>`).join("")}</datalist></label><label class="f">Season<select name="season"><option value="">Any</option>${["fall", "spring", "summer", "winter"].map((s) => `<option value="${s}" ${d.season === s ? "selected" : ""}>${s[0].toUpperCase() + s.slice(1)}</option>`).join("")}</select></label><label class="f">State<input name="state" value="${esc(d.state)}" placeholder="${intern ? "e.g. FL, CO" : "e.g. IN"}" /></label></div>
+    : `<div class="row"><button type="button" class="btn sm ghost" data-a="scan-seasons">${ic("clock", "sm")} Load intake calendar</button></div>`;
+  return `<div class="card"><div class="card-h">${ic("clock")}<h2>${intern ? "J-1 internship windows" : "Intake calendar (UTC)"}</h2><span class="spacer"></span><span class="small muted">Estimated deadlines · verify on official site</span><span class="pill brand">${levelLabel(lvl)}</span></div>${seasonHtml}</div>
+    <div class="card mt"><div class="card-h">${ic(intern ? "brief" : "landmark")}<h2>${intern ? "Find Internship Hosts &amp; J-1 Sponsors" : "Find universities"}</h2><span class="spacer"></span>${d.unis !== null ? sourceBadge(d.srcU) : ""}</div>
+      <form data-form="scan-unis"><div class="fgrid"><label class="f">Keyword<input name="query" value="${esc(d.query)}" placeholder="${intern ? "e.g. Marriott, HRC" : "e.g. Purdue"}" /></label><label class="f">${intern ? "Field" : "Target program"}<input name="major" list="mcpDiscoverMajors" value="${esc(d.major)}" /><datalist id="mcpDiscoverMajors">${flatOpts(GOAL_GROUPS[lvl] || GOAL_GROUPS.graduate).map((m) => `<option value="${esc(m)}"></option>`).join("")}</datalist></label><label class="f">Season<select name="season"><option value="">Any</option>${["fall", "spring", "summer", "winter"].map((s) => `<option value="${s}" ${d.season === s ? "selected" : ""}>${s[0].toUpperCase() + s.slice(1)}</option>`).join("")}</select></label><label class="f">State<input name="state" value="${esc(d.state)}" placeholder="${intern ? "e.g. FL, CO" : "e.g. IN"}" /></label></div>
       <div class="row mt"><button type="submit" class="btn" ${d.busyU ? "disabled" : ""}>${ic("search", "sm")} ${intern ? "Scan hosts & sponsors" : "Scan universities"}</button></div></form>
       ${d.unis ? `<div class="schools mt">${d.unis.map((u, i) => { const added = have.has(u.name.toLowerCase()); const fin = intern ? `<div class="row">${u.affordability_tier ? `<span class="pill ${tierTone(u.affordability_tier)}">${esc(u.affordability_tier)}</span>` : ""}${u.estimated_monthly_stipend_usd ? `<span class="pill ok">${fmtUsd(u.estimated_monthly_stipend_usd)}/mo</span>` : ""}${u.estimated_upfront_usd ? `<span class="pill warn">${fmtUsd(u.estimated_upfront_usd)} upfront</span>` : ""}${u.housing_option ? `<span class="pill">${esc(HOUSING_LABEL[u.housing_option] || u.housing_option)}</span>` : ""}</div>` : ""; return `<div class="card school"><div class="row between"><div class="nm">${esc(u.name)}</div>${pill(u.intake_status || "upcoming")}</div><div class="small muted">${esc(u.state || "USA")} · ${esc(u.suggested_program || "")}</div>${fin}<div class="row">${u.priority_deadline ? `<span class="pill info">Priority ${esc(u.priority_deadline)}</span>` : ""}</div><div class="row between" style="margin-top:auto">${safeUrl(u.homepage_url) ? `<button type="button" class="btn ghost sm" data-a="ext" data-url="${esc(safeUrl(u.homepage_url))}">Site ${ic("ext", "sm")}</button>` : "<span></span>"}${added ? `<span class="pill ok">Added</span>` : `<button type="button" class="btn sm" data-a="add-uni" data-i="${i}">${ic("plus", "sm")} Add</button>`}</div></div>`; }).join("") || `<div class="empty">No matches</div>`}</div>` : ""}</div>
-    ${lvl === "graduate" ? `<div class="card mt"><div class="card-h">${ic("users")}<h2>Find professors &amp; labs</h2></div>
+    ${lvl === "graduate" ? `<div class="card mt"><div class="card-h">${ic("users")}<h2>Find professors &amp; labs</h2><span class="spacer"></span>${d.profs !== null ? sourceBadge(d.srcP) : ""}</div>
       <form data-form="scan-profs"><div class="fgrid"><label class="f">University<input name="uni" value="${esc(d.uni)}" required /></label><label class="f">Topic<input name="topic" value="${esc(d.topic)}" required /></label></div><div class="row mt"><button type="submit" class="btn" ${d.busyP ? "disabled" : ""}>${ic("search", "sm")} Find researchers</button></div></form>
       ${d.profs ? `<div class="schools mt">${d.profs.map((f, i) => `<div class="card school"><div class="nm">${esc(f.name)}</div><div class="row"><span class="pill info">${esc(f.cited_by_count ?? 0)} citations</span><span class="pill">${esc(f.works_count ?? 0)} works</span></div><div class="small muted">${esc(f.email_verification_note || "Verify .edu email before sending.")}</div><div class="row between" style="margin-top:auto">${safeUrl(f.openalex_url) ? `<button type="button" class="btn ghost sm" data-a="ext" data-url="${esc(safeUrl(f.openalex_url))}">Profile ${ic("ext", "sm")}</button>` : "<span></span>"}<button type="button" class="btn sm" data-a="prof-draft" data-i="${i}">${ic("mail", "sm")} Draft email</button></div></div>`).join("") || `<div class="empty">${esc(d.noteP || "No matching researchers.")}</div>`}</div>` : ""}</div>` : ""}`;
 }
