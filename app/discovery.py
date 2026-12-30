@@ -8,7 +8,7 @@ from typing import Any
 
 import httpx
 
-USER_AGENT = "grad-visa-mcp/0.7.3"
+USER_AGENT = "grad-visa-mcp/0.8.0"
 HTTP_TIMEOUT_SECONDS = 8.0
 
 OPENALEX_INSTITUTIONS_URL = "https://api.openalex.org/institutions"
@@ -140,15 +140,495 @@ _RESEARCH_MAJOR_KEYWORDS = (
 )
 
 
+_INTERNSHIP_LEVELS = {
+    "internship",
+    "intern",
+    "j1",
+    "j-1",
+    "hospitality_intern",
+    "trainee",
+}
+
+_INTERNSHIP_AFFORDABILITY_RANK: dict[str, int] = {
+    "affordable": 0,
+    "moderate": 1,
+    "expensive": 2,
+}
+
+_FIELD_ALIASES: dict[str, tuple[str, ...]] = {
+    "hospitality": (
+        "hospitality",
+        "hotel",
+        "hotels",
+        "bhm",
+        "culinary",
+        "resort",
+        "resorts",
+        "tourism",
+        "lodging",
+        "food and beverage",
+        "food & beverage",
+        "f&b",
+        "front desk",
+        "housekeeping",
+        "banquet",
+        "event management",
+        "disney",
+    ),
+    "food_science": (
+        "food science",
+        "food_science",
+        "food tech",
+        "food technology",
+        "btech food",
+        "b.tech food",
+        "nutrition",
+        "food safety",
+        "culinary science",
+        "dairy",
+        "bioprocess",
+    ),
+    "cs_it": (
+        "cs_it",
+        "cs",
+        "it",
+        "computer science",
+        "software",
+        "swe",
+        "programming",
+        "developer",
+        "data science",
+        "machine learning",
+        "ai",
+        "cybersecurity",
+        "information technology",
+    ),
+    "business": (
+        "business",
+        "finance",
+        "accounting",
+        "management",
+        "marketing",
+        "consulting",
+        "advisory",
+        "economics",
+        "supply chain",
+        "mba",
+    ),
+    "engineering": (
+        "engineering",
+        "mechanical",
+        "electrical",
+        "civil",
+        "industrial",
+        "aerospace",
+        "automation",
+        "manufacturing",
+        "co-op",
+        "coop",
+    ),
+}
+
+_CURATED_J1_INTERNSHIPS: list[dict[str, Any]] = [
+    # --- Hospitality / Hotel Management Hosts ---
+    {
+        "name": "The Broadmoor",
+        "state": "Colorado",
+        "homepage_url": "https://www.broadmoor.com/careers",
+        "suggested_program": "J-1 Hospitality & Resort Management Internship",
+        "funding_signal": "Paid hourly stipend (~$2,750/mo) + low-cost resort employee housing option",
+        "recommended_route": "direct_host_plus_sponsor",
+        "host_type": "employer",
+        "field": "hospitality",
+        "estimated_upfront_usd": 3100,
+        "estimated_monthly_stipend_usd": 2750,
+        "housing_option": "included",
+        "affordability_tier": "affordable",
+        "tags": ("hospitality", "hotel", "resort", "culinary", "tourism", "luxury", "front desk", "f&b"),
+        "notes": "Historic five-star Colorado resort with seasonal J-1 hospitality/culinary rotations and on-site employee housing options. Confirm exact housing fee deductions in offer letter.",
+    },
+    {
+        "name": "Walt Disney World Hospitality",
+        "state": "Florida",
+        "homepage_url": "https://jobs.disneycareers.com/",
+        "suggested_program": "J-1 Hospitality Operations & Guest Experience Internship",
+        "funding_signal": "Paid hourly stipend (~$2,600/mo) + subsidized Flamingo Crossings housing",
+        "recommended_route": "direct_host_plus_sponsor",
+        "host_type": "employer",
+        "field": "hospitality",
+        "estimated_upfront_usd": 3200,
+        "estimated_monthly_stipend_usd": 2600,
+        "housing_option": "subsidized",
+        "affordability_tier": "affordable",
+        "tags": ("hospitality", "hotel", "resort", "tourism", "theme park", "culinary", "guest services", "disney"),
+        "notes": "Large-scale structured international hospitality rotations with payroll-deducted housing community. Verify J-1 sponsor eligibility and peak-season intake dates directly.",
+    },
+    {
+        "name": "Omni Hotels & Resorts",
+        "state": "Texas",
+        "homepage_url": "https://www.omnihotels.com/about-omni-hotels/careers",
+        "suggested_program": "J-1 Hotel Operations & F&B Management Internship",
+        "funding_signal": "Paid stipend (~$2,650/mo) + subsidized housing at select resort properties",
+        "recommended_route": "direct_host_plus_sponsor",
+        "host_type": "employer",
+        "field": "hospitality",
+        "estimated_upfront_usd": 3400,
+        "estimated_monthly_stipend_usd": 2650,
+        "housing_option": "subsidized",
+        "affordability_tier": "affordable",
+        "tags": ("hospitality", "hotel", "resort", "culinary", "f&b", "front desk", "tourism", "bhm"),
+        "notes": "Major U.S. luxury hotel and resort operator offering rooms division and culinary training plans. Pair with a designated J-1 sponsor for DS-7002 and DS-2019 issuance.",
+    },
+    {
+        "name": "Hilton Worldwide",
+        "state": "Virginia",
+        "homepage_url": "https://jobs.hilton.com/",
+        "suggested_program": "J-1 Hotel Management & Rooms Division Internship",
+        "funding_signal": "Paid stipend (~$2,800/mo) + subsidized housing at select properties",
+        "recommended_route": "direct_host_plus_sponsor",
+        "host_type": "employer",
+        "field": "hospitality",
+        "estimated_upfront_usd": 4100,
+        "estimated_monthly_stipend_usd": 2800,
+        "housing_option": "subsidized",
+        "affordability_tier": "moderate",
+        "tags": ("hospitality", "hotel", "bhm", "rooms division", "f&b", "culinary", "tourism", "management"),
+        "notes": "Global hotel group with strong J-1 rotational plans across front office, banquets, and culinary teams. Requires a U.S. Dept. of State designated J-1 sponsor for DS-2019.",
+    },
+    {
+        "name": "Marriott International",
+        "state": "Maryland",
+        "homepage_url": "https://careers.marriott.com/",
+        "suggested_program": "J-1 Hotel Management & Hospitality Leadership Internship",
+        "funding_signal": "Paid stipend (~$2,850/mo) + subsidized housing at select resort locations",
+        "recommended_route": "direct_host_plus_sponsor",
+        "host_type": "employer",
+        "field": "hospitality",
+        "estimated_upfront_usd": 4200,
+        "estimated_monthly_stipend_usd": 2850,
+        "housing_option": "subsidized",
+        "affordability_tier": "moderate",
+        "tags": ("hospitality", "hotel", "bhm", "culinary", "resort", "f&b", "front desk", "tourism"),
+        "notes": "Largest U.S. hotel portfolio with structured DS-7002 rotational training across managed and resort properties. Confirm property-specific housing and hourly wage before committing.",
+    },
+    {
+        "name": "Hyatt Hotels",
+        "state": "Illinois",
+        "homepage_url": "https://careers.hyatt.com/",
+        "suggested_program": "J-1 Hospitality & Culinary Management Internship",
+        "funding_signal": "Paid stipend (~$2,750/mo) + subsidized housing at select resort sites",
+        "recommended_route": "direct_host_plus_sponsor",
+        "host_type": "employer",
+        "field": "hospitality",
+        "estimated_upfront_usd": 4300,
+        "estimated_monthly_stipend_usd": 2750,
+        "housing_option": "subsidized",
+        "affordability_tier": "moderate",
+        "tags": ("hospitality", "hotel", "bhm", "culinary", "resort", "f&b", "tourism", "banquet"),
+        "notes": "Strong J-1 track record across Hyatt Regency and resort kitchens/operations. Plan 8–12 weeks lead time for DS-7002 review and embassy visa scheduling.",
+    },
+    {
+        "name": "The Ritz-Carlton",
+        "state": "Florida",
+        "homepage_url": "https://careers.marriott.com/brands/the-ritz-carlton/",
+        "suggested_program": "J-1 Luxury Hotel Operations & Culinary Internship",
+        "funding_signal": "Paid stipend (~$3,000/mo); self-paid housing in high-cost luxury markets",
+        "recommended_route": "direct_host_plus_sponsor",
+        "host_type": "employer",
+        "field": "hospitality",
+        "estimated_upfront_usd": 5400,
+        "estimated_monthly_stipend_usd": 3000,
+        "housing_option": "self_paid",
+        "affordability_tier": "expensive",
+        "tags": ("hospitality", "hotel", "luxury", "resort", "culinary", "bhm", "f&b", "tourism"),
+        "notes": "Prestigious luxury brand ideal for hospitality careers; budget higher upfront savings for deposits and transport in coastal resort markets. Requires designated J-1 sponsor.",
+    },
+    {
+        "name": "Four Seasons Resorts",
+        "state": "Florida",
+        "homepage_url": "https://jobs.fourseasons.com/",
+        "suggested_program": "J-1 Luxury Resort & Food/Beverage Internship",
+        "funding_signal": "Paid stipend (~$3,100/mo); typically self-paid housing near luxury resorts",
+        "recommended_route": "direct_host_plus_sponsor",
+        "host_type": "employer",
+        "field": "hospitality",
+        "estimated_upfront_usd": 5600,
+        "estimated_monthly_stipend_usd": 3100,
+        "housing_option": "self_paid",
+        "affordability_tier": "expensive",
+        "tags": ("hospitality", "hotel", "luxury", "resort", "culinary", "bhm", "f&b", "tourism"),
+        "notes": "High-prestige luxury hospitality experience with strong stipend, though higher upfront cost if employee housing is unavailable at the target property.",
+    },
+    # --- U.S. Dept. of State Designated J-1 Sponsors ---
+    {
+        "name": "InterExchange Career Training",
+        "state": "New York",
+        "homepage_url": "https://www.interexchange.org/travel-abroad/career-training-usa/",
+        "suggested_program": "J-1 Self-Placed Sponsor & DS-2019 Processing",
+        "funding_signal": "Lower sponsor fee model (~$2,900 upfront est.); stipend paid by host (~$2,400/mo)",
+        "recommended_route": "j1_sponsor_placement",
+        "host_type": "j1_sponsor",
+        "field": "hospitality",
+        "estimated_upfront_usd": 2900,
+        "estimated_monthly_stipend_usd": 2400,
+        "housing_option": "self_paid",
+        "affordability_tier": "affordable",
+        "tags": ("hospitality", "hotel", "culinary", "tourism", "j1 sponsor", "ds-2019", "business", "engineering", "cs_it"),
+        "notes": "Cost-effective U.S. designated J-1 sponsor for students who already hold a host offer or apply directly. Confirm exact DS-2019, insurance, and $220 SEVIS fee totals.",
+    },
+    {
+        "name": "Alliance Abroad Group",
+        "state": "Texas",
+        "homepage_url": "https://www.allianceabroad.com/",
+        "suggested_program": "J-1 Hospitality Placement & DS-2019 Sponsorship",
+        "funding_signal": "Full placement + DS-2019 sponsor; host stipend (~$2,550/mo) with housing leads",
+        "recommended_route": "j1_sponsor_placement",
+        "host_type": "j1_sponsor",
+        "field": "hospitality",
+        "estimated_upfront_usd": 3600,
+        "estimated_monthly_stipend_usd": 2550,
+        "housing_option": "subsidized",
+        "affordability_tier": "affordable",
+        "tags": ("hospitality", "hotel", "resort", "culinary", "tourism", "j1 sponsor", "ds-2019", "placement"),
+        "notes": "Designated J-1 sponsor specializing in U.S. hotel, resort, and culinary placements with coordinated host matching and housing guidance.",
+    },
+    {
+        "name": "CIEE Exchange",
+        "state": "Maine",
+        "homepage_url": "https://www.ciee.org/go-abroad/work/internship-usa",
+        "suggested_program": "J-1 Internship USA Sponsor & Placement Support",
+        "funding_signal": "Established designated sponsor (~$4,200 upfront est.); host stipend (~$2,500/mo)",
+        "recommended_route": "j1_sponsor_placement",
+        "host_type": "j1_sponsor",
+        "field": "hospitality",
+        "estimated_upfront_usd": 4200,
+        "estimated_monthly_stipend_usd": 2500,
+        "housing_option": "self_paid",
+        "affordability_tier": "moderate",
+        "tags": ("hospitality", "hotel", "tourism", "j1 sponsor", "ds-2019", "business", "cs_it", "engineering", "food_science"),
+        "notes": "Well-known U.S. designated J-1 sponsor serving hospitality, business, tech, and engineering interns with DS-7002 vetting and 24/7 compliance support.",
+    },
+    {
+        "name": "HRC International",
+        "state": "Georgia",
+        "homepage_url": "https://www.hrc-international.com/",
+        "suggested_program": "J-1 Luxury Hospitality & Culinary Placement",
+        "funding_signal": "Dedicated hospitality recruiter + J-1 sponsor; typical stipend (~$2,700/mo)",
+        "recommended_route": "j1_sponsor_placement",
+        "host_type": "j1_sponsor",
+        "field": "hospitality",
+        "estimated_upfront_usd": 4500,
+        "estimated_monthly_stipend_usd": 2700,
+        "housing_option": "subsidized",
+        "affordability_tier": "moderate",
+        "tags": ("hospitality", "hotel", "luxury", "resort", "culinary", "bhm", "tourism", "j1 sponsor", "ds-2019"),
+        "notes": "Premier J-1 sponsor focused specifically on luxury hotels, fine dining, and resort placements across the U.S. Apply 10–12 weeks ahead for peak seasons.",
+    },
+    {
+        "name": "Cultural Vistas",
+        "state": "New York",
+        "homepage_url": "https://culturalvistas.org/programs/intern-trainee-usa/",
+        "suggested_program": "J-1 Engineering, Tech & Business Sponsorship",
+        "funding_signal": "Self-placed J-1 sponsor (~$3,900 upfront est.); typical stipend (~$2,800/mo)",
+        "recommended_route": "j1_sponsor_placement",
+        "host_type": "j1_sponsor",
+        "field": "engineering",
+        "estimated_upfront_usd": 3900,
+        "estimated_monthly_stipend_usd": 2800,
+        "housing_option": "self_paid",
+        "affordability_tier": "moderate",
+        "tags": ("engineering", "business", "cs_it", "food_science", "hospitality", "j1 sponsor", "ds-2019"),
+        "notes": "Trusted designated J-1 sponsor for STEM, engineering, food science, and business interns who secure a U.S. host organization. Verify current sponsor fee schedule online.",
+    },
+    {
+        "name": "Intrax Global Internships",
+        "state": "California",
+        "homepage_url": "https://www.intraxglobalinternships.com/",
+        "suggested_program": "J-1 Business, Hospitality & Tech Sponsorship",
+        "funding_signal": "Placement and self-placed J-1 options (~$4,400 upfront est.); host stipend (~$2,600/mo)",
+        "recommended_route": "j1_sponsor_placement",
+        "host_type": "j1_sponsor",
+        "field": "business",
+        "estimated_upfront_usd": 4400,
+        "estimated_monthly_stipend_usd": 2600,
+        "housing_option": "self_paid",
+        "affordability_tier": "moderate",
+        "tags": ("business", "hospitality", "cs_it", "engineering", "food_science", "j1 sponsor", "ds-2019"),
+        "notes": "Long-standing J-1 designated sponsor covering business, hospitality, engineering, and tech internships with DS-2019 sponsorship and onboarding guidance.",
+    },
+    # --- Other International Student Internship Fields ---
+    {
+        "name": "Google",
+        "state": "California",
+        "homepage_url": "https://careers.google.com/students/",
+        "suggested_program": "Software Engineering Intern (CS / IT)",
+        "funding_signal": "High paid stipend (~$7,800/mo) + relocation/housing stipend support",
+        "recommended_route": "direct_host_plus_sponsor",
+        "host_type": "employer",
+        "field": "cs_it",
+        "estimated_upfront_usd": 2800,
+        "estimated_monthly_stipend_usd": 7800,
+        "housing_option": "subsidized",
+        "affordability_tier": "affordable",
+        "tags": ("cs_it", "software engineering", "swe", "computer science", "ai", "ml", "tech", "intern"),
+        "notes": "Flagship software engineering internship with competitive compensation and relocation assistance. Direct U.S. students use CPT; international offshore interns require J-1 sponsorship.",
+    },
+    {
+        "name": "Microsoft",
+        "state": "Washington",
+        "homepage_url": "https://careers.microsoft.com/students/",
+        "suggested_program": "Software Engineering Intern (CS / IT)",
+        "funding_signal": "High paid stipend (~$7,500/mo) + corporate housing/relocation option",
+        "recommended_route": "direct_host_plus_sponsor",
+        "host_type": "employer",
+        "field": "cs_it",
+        "estimated_upfront_usd": 2800,
+        "estimated_monthly_stipend_usd": 7500,
+        "housing_option": "subsidized",
+        "affordability_tier": "affordable",
+        "tags": ("cs_it", "software engineering", "swe", "computer science", "cloud", "tech", "intern"),
+        "notes": "Major software and cloud engineering internship program with housing stipend options. Confirm J-1 vs. F-1 CPT eligibility for your enrollment status.",
+    },
+    {
+        "name": "Purdue University Food Science R&D",
+        "state": "Indiana",
+        "homepage_url": "https://ag.purdue.edu/department/foodsci/",
+        "suggested_program": "Food Science & Food Tech R&D Internship",
+        "funding_signal": "Paid lab/extension stipend (~$2,400/mo) + lower-cost campus-area housing",
+        "recommended_route": "direct_host_plus_sponsor",
+        "host_type": "employer",
+        "field": "food_science",
+        "estimated_upfront_usd": 2600,
+        "estimated_monthly_stipend_usd": 2400,
+        "housing_option": "subsidized",
+        "affordability_tier": "affordable",
+        "tags": ("food_science", "food science", "food tech", "food technology", "r&d", "food safety", "nutrition", "lab"),
+        "notes": "Affordable Midwest food science and safety research environment; international visiting interns coordinate DS-2019 sponsorship with the host office or designated J-1 sponsor.",
+    },
+    {
+        "name": "Cornell University Food Science R&D",
+        "state": "New York",
+        "homepage_url": "https://cals.cornell.edu/food-science",
+        "suggested_program": "Food Science & Sensory R&D Internship",
+        "funding_signal": "Paid research stipend (~$2,650/mo) + seasonal campus housing options",
+        "recommended_route": "direct_host_plus_sponsor",
+        "host_type": "employer",
+        "field": "food_science",
+        "estimated_upfront_usd": 3500,
+        "estimated_monthly_stipend_usd": 2650,
+        "housing_option": "subsidized",
+        "affordability_tier": "moderate",
+        "tags": ("food_science", "food science", "food tech", "food technology", "r&d", "dairy", "sensory", "lab"),
+        "notes": "Top U.S. food science and dairy innovation department offering summer R&D opportunities. Verify host lab funding and J-1 Student Intern category lead time.",
+    },
+    {
+        "name": "Siemens",
+        "state": "Georgia",
+        "homepage_url": "https://www.siemens.com/us/en/company/jobs/students.html",
+        "suggested_program": "Engineering & Automation Co-op / Intern",
+        "funding_signal": "Paid engineering stipend (~$4,200/mo) + relocation/housing stipend support",
+        "recommended_route": "direct_host_plus_sponsor",
+        "host_type": "employer",
+        "field": "engineering",
+        "estimated_upfront_usd": 3100,
+        "estimated_monthly_stipend_usd": 4200,
+        "housing_option": "subsidized",
+        "affordability_tier": "affordable",
+        "tags": ("engineering", "mechanical", "electrical", "automation", "manufacturing", "co-op", "coop"),
+        "notes": "Hands-on industrial, electrical, and automation engineering co-op tracks across U.S. plants. Pair with a designated J-1 sponsor when applying from outside the U.S.",
+    },
+    {
+        "name": "Boeing",
+        "state": "Virginia",
+        "homepage_url": "https://jobs.boeing.com/entry-level",
+        "suggested_program": "Aerospace & Mechanical Engineering Co-op / Intern",
+        "funding_signal": "Paid engineering stipend (~$4,600/mo) + relocation stipend option",
+        "recommended_route": "direct_host_plus_sponsor",
+        "host_type": "employer",
+        "field": "engineering",
+        "estimated_upfront_usd": 3800,
+        "estimated_monthly_stipend_usd": 4600,
+        "housing_option": "subsidized",
+        "affordability_tier": "moderate",
+        "tags": ("engineering", "aerospace", "mechanical", "electrical", "co-op", "coop"),
+        "notes": "Note: select defense-adjacent roles require U.S. person status; check commercial engineering postings for international intern/sponsor eligibility before applying.",
+    },
+    {
+        "name": "Deloitte",
+        "state": "New York",
+        "homepage_url": "https://apply.deloitte.com/careers",
+        "suggested_program": "Business, Analytics & Advisory Intern",
+        "funding_signal": "Strong paid stipend (~$5,500/mo); self-paid metro housing",
+        "recommended_route": "direct_host_plus_sponsor",
+        "host_type": "employer",
+        "field": "business",
+        "estimated_upfront_usd": 4200,
+        "estimated_monthly_stipend_usd": 5500,
+        "housing_option": "self_paid",
+        "affordability_tier": "moderate",
+        "tags": ("business", "consulting", "advisory", "accounting", "finance", "analytics", "management"),
+        "notes": "Major advisory and consulting internship track with competitive pay. Confirm international work authorization (J-1 sponsor or CPT) per service line.",
+    },
+    {
+        "name": "J.P. Morgan",
+        "state": "New York",
+        "homepage_url": "https://careers.jpmorgan.com/global/en/students/programs",
+        "suggested_program": "Finance & Business Analyst Intern",
+        "funding_signal": "Top stipend (~$8,300/mo); high upfront relocation & NYC self-paid housing",
+        "recommended_route": "direct_host_plus_sponsor",
+        "host_type": "employer",
+        "field": "business",
+        "estimated_upfront_usd": 5800,
+        "estimated_monthly_stipend_usd": 8300,
+        "housing_option": "self_paid",
+        "affordability_tier": "expensive",
+        "tags": ("business", "finance", "banking", "accounting", "management", "economics"),
+        "notes": "High-compensation finance internship in New York and regional hubs; budget higher upfront funds for deposits and flights before the first paycheck.",
+    },
+]
+
+
 def _normalize_level(application_level: str | None) -> str:
     raw = (application_level or "graduate").strip().lower()
+    if raw in _INTERNSHIP_LEVELS:
+        return "internship"
     if raw in {"undergrad", "undergraduate", "bachelor", "bachelors"}:
         return "undergraduate"
     return "graduate"
 
 
+def _internship_season_deadlines(season: str, intake_year: int) -> tuple[date, date, str]:
+    """Return (priority_deadline, regular_deadline, base_note) for U.S. J-1 internship windows."""
+    if season == "summer":
+        return (
+            date(intake_year, 2, 1),
+            date(intake_year, 3, 15),
+            "Summer Peak (May–Aug): highest demand for resorts, coastal hotels, theme parks, and corporate interns. Allow 8–12 weeks for DS-7002, DS-2019, and J-1 visa interview.",
+        )
+    if season == "fall":
+        return (
+            date(intake_year, 6, 15),
+            date(intake_year, 7, 15),
+            "Fall / Holiday (Sep–Dec): strong hospitality demand for convention hotels and year-end banquets. Allow 8–12 weeks for J-1 sponsor review and DS-2019 processing.",
+        )
+    if season == "winter":
+        return (
+            date(intake_year - 1, 9, 1),
+            date(intake_year - 1, 10, 15),
+            "Winter Resort (Dec–Mar): peak ski, mountain, and warm-weather resort hiring. Allow 8–12 weeks ahead for DS-7002 signing, DS-2019 issuance, and embassy appointment.",
+        )
+    # spring
+    return (
+        date(intake_year - 1, 10, 15),
+        date(intake_year - 1, 11, 30),
+        "Spring / Rolling (Jan–May): rolling placements for hotels, F&B, and corporate interns. Start J-1 sponsor paperwork 8–12 weeks before your target start date.",
+    )
+
+
 def _season_deadlines(season: str, intake_year: int, level: str) -> tuple[date, date, str]:
     """Return (priority_deadline, regular_deadline, base_note) for a U.S. intake."""
+    if level == "internship":
+        return _internship_season_deadlines(season, intake_year)
     if season == "fall":
         if level == "undergraduate":
             return (
@@ -232,27 +712,49 @@ def compute_upcoming_seasons(
     candidates.sort(key=lambda item: (item["regular_deadline"], item["priority_deadline"], item["term"]))
 
     # Pick recommended_next_term as earliest non-closed Fall/Spring/Summer
-    # (preferring Fall/Spring when currently open or closing soon).
-    open_primary = [
-        item
-        for item in candidates
-        if item["season"] in {"fall", "spring"} and item["status"] in {"closing_soon", "open_now"}
-    ]
-    non_closed_core = [
-        item
-        for item in candidates
-        if item["season"] in {"fall", "spring", "summer"} and item["status"] != "closed"
-    ]
-    non_closed_any = [item for item in candidates if item["status"] != "closed"]
-
-    if open_primary:
-        recommended_next_term = open_primary[0]["term"]
-    elif non_closed_core:
-        recommended_next_term = non_closed_core[0]["term"]
-    elif non_closed_any:
-        recommended_next_term = non_closed_any[0]["term"]
+    # (preferring Fall/Spring when currently open or closing soon; for internships,
+    # preferring Summer/Fall peak windows when currently open or closing soon).
+    if level == "internship":
+        open_peak = [
+            item
+            for item in candidates
+            if item["season"] in {"summer", "fall"} and item["status"] in {"closing_soon", "open_now"}
+        ]
+        open_any = [
+            item
+            for item in candidates
+            if item["status"] in {"closing_soon", "open_now"}
+        ]
+        non_closed_any = [item for item in candidates if item["status"] != "closed"]
+        if open_peak:
+            recommended_next_term = open_peak[0]["term"]
+        elif open_any:
+            recommended_next_term = open_any[0]["term"]
+        elif non_closed_any:
+            recommended_next_term = non_closed_any[0]["term"]
+        else:
+            recommended_next_term = f"Summer {ref_date.year + 1}"
     else:
-        recommended_next_term = f"Fall {ref_date.year + 1}"
+        open_primary = [
+            item
+            for item in candidates
+            if item["season"] in {"fall", "spring"} and item["status"] in {"closing_soon", "open_now"}
+        ]
+        non_closed_core = [
+            item
+            for item in candidates
+            if item["season"] in {"fall", "spring", "summer"} and item["status"] != "closed"
+        ]
+        non_closed_any = [item for item in candidates if item["status"] != "closed"]
+
+        if open_primary:
+            recommended_next_term = open_primary[0]["term"]
+        elif non_closed_core:
+            recommended_next_term = non_closed_core[0]["term"]
+        elif non_closed_any:
+            recommended_next_term = non_closed_any[0]["term"]
+        else:
+            recommended_next_term = f"Fall {ref_date.year + 1}"
 
     return {
         "today": ref_date.isoformat(),
@@ -487,6 +989,153 @@ def _curated_fallback_universities(
     ]
 
 
+def _detect_internship_field(text: str) -> str:
+    """Detect canonical internship field key from a free-text query or major."""
+    lowered = (text or "").strip().lower()
+    if not lowered:
+        return ""
+    for field_key, aliases in _FIELD_ALIASES.items():
+        for alias in aliases:
+            if len(alias) <= 3:
+                if re.search(rf"\b{re.escape(alias)}\b", lowered):
+                    return field_key
+            elif alias in lowered:
+                return field_key
+    return ""
+
+
+def _internship_entry_matches_text(entry: dict[str, Any], text: str, detected_field: str) -> bool:
+    """Return True if a curated J-1 internship entry matches the search text or field."""
+    lowered = (text or "").strip().lower()
+    if not lowered and not detected_field:
+        return True
+    if detected_field:
+        return entry["field"] == detected_field or detected_field in entry["tags"]
+    haystack = " ".join(
+        [
+            entry["name"],
+            entry["state"],
+            entry["suggested_program"],
+            entry["funding_signal"],
+            entry["host_type"],
+            entry["field"],
+            entry["notes"],
+            " ".join(entry["tags"]),
+        ]
+    ).lower()
+    if lowered and lowered in haystack:
+        return True
+    tokens = [tok for tok in re.split(r"[^a-z0-9+&]+", lowered) if len(tok) >= 3]
+    stop_words = {"and", "the", "for", "usa", "intern", "internship", "internships", "program", "with"}
+    meaningful = [tok for tok in tokens if tok not in stop_words]
+    if meaningful and any(tok in haystack for tok in meaningful):
+        return True
+    return False
+
+
+def scan_internships(
+    query: str = "",
+    field: str = "",
+    season: str | None = None,
+    state: str = "",
+    limit: int = 8,
+    today: date | None = None,
+) -> dict[str, Any]:
+    """Scan curated U.S. J-1 internship hosts and designated sponsors with financial estimates."""
+    clamped_limit = max(1, min(20, int(limit)))
+    seasonal = compute_upcoming_seasons(application_level="internship", today=today)
+    chosen_season = _select_season_entry(seasonal, season)
+    filter_full, filter_abbr = _normalize_state_filter(state)
+
+    q_text = (query or "").strip()
+    f_text = (field or "").strip()
+    q_field = _detect_internship_field(q_text)
+    f_field = _detect_internship_field(f_text)
+    detected_field = f_field or q_field
+    combined_search = f"{f_text} {q_text}".strip()
+    q_lower = q_text.lower()
+
+    pool = [
+        item
+        for item in _CURATED_J1_INTERNSHIPS
+        if _state_matches(item["state"], filter_full, filter_abbr)
+    ]
+
+    if combined_search or detected_field:
+        matched: list[dict[str, Any]] = []
+        for item in pool:
+            q_ok = True if not q_text else _internship_entry_matches_text(item, q_text, q_field)
+            f_ok = True if not f_text else _internship_entry_matches_text(item, f_text, f_field)
+            if q_ok and f_ok:
+                matched.append(item)
+        if matched:
+            pool = matched
+        elif f_text and q_text:
+            pool = [
+                item
+                for item in pool
+                if _internship_entry_matches_text(item, f_text, f_field)
+            ]
+        else:
+            pool = matched
+
+    def _sort_key(item: dict[str, Any]) -> tuple[int, int, int, int, str]:
+        name_hit = 0 if (q_lower and q_lower in item["name"].lower()) else 1
+        if detected_field == "hospitality":
+            priority = 0 if item["field"] == "hospitality" else (1 if "hospitality" in item["tags"] else 2)
+        elif detected_field:
+            if item["field"] == detected_field:
+                priority = 0
+            elif detected_field in item["tags"]:
+                priority = 1
+            else:
+                priority = 2
+        else:
+            # Default: surface affordable hospitality hosts + sponsors first for J-1 discovery
+            priority = 0 if item["field"] == "hospitality" else 1
+        afford_rank = _INTERNSHIP_AFFORDABILITY_RANK.get(item["affordability_tier"], 3)
+        return (name_hit, priority, afford_rank, int(item["estimated_upfront_usd"]), item["name"])
+
+    pool.sort(key=_sort_key)
+
+    entries: list[dict[str, Any]] = [
+        {
+            "name": item["name"],
+            "country": "US",
+            "state": item["state"],
+            "homepage_url": item["homepage_url"],
+            "ror_or_id": "",
+            "suggested_program": item["suggested_program"],
+            "suggested_term": chosen_season["term"],
+            "priority_deadline": chosen_season["priority_deadline"],
+            "final_deadline": chosen_season["regular_deadline"],
+            "intake_status": chosen_season["status"],
+            "funding_signal": item["funding_signal"],
+            "recommended_route": item["recommended_route"],
+            "suggested_route": item["recommended_route"],
+            "source": "curated_j1_directory",
+            "host_type": item["host_type"],
+            "field": item["field"],
+            "estimated_upfront_usd": int(item["estimated_upfront_usd"]),
+            "estimated_monthly_stipend_usd": int(item["estimated_monthly_stipend_usd"]),
+            "housing_option": item["housing_option"],
+            "affordability_tier": item["affordability_tier"],
+            "notes": item["notes"],
+        }
+        for item in pool[:clamped_limit]
+    ]
+
+    return {
+        "source": "curated_j1_directory",
+        "today": seasonal["today"],
+        "application_level": "internship",
+        "recommended_next_term": seasonal["recommended_next_term"],
+        "seasons": seasonal["seasons"],
+        "internships": entries,
+        "universities": entries,
+    }
+
+
 def scan_universities(
     query: str = "",
     major: str = "",
@@ -496,9 +1145,21 @@ def scan_universities(
     limit: int = 8,
     today: date | None = None,
 ) -> dict[str, Any]:
-    """Scan U.S. universities via OpenAlex -> Hipolabs -> curated offline fallback."""
-    clamped_limit = max(1, min(20, int(limit)))
+    """Scan U.S. universities via OpenAlex -> Hipolabs -> curated offline fallback.
+
+    For internship/J-1 levels, delegates cleanly to scan_internships().
+    """
     level = _normalize_level(application_level)
+    if level == "internship":
+        return scan_internships(
+            query=query,
+            field=major,
+            season=season,
+            state=state,
+            limit=limit,
+            today=today,
+        )
+    clamped_limit = max(1, min(20, int(limit)))
     seasonal = compute_upcoming_seasons(application_level=level, today=today)
     chosen_season = _select_season_entry(seasonal, season)
     filter_full, filter_abbr = _normalize_state_filter(state)

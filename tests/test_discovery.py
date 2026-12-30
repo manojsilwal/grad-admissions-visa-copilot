@@ -12,7 +12,9 @@ import httpx
 from app.discovery import (
     EMAIL_VERIFICATION_NOTE,
     USER_AGENT,
+    _normalize_level,
     compute_upcoming_seasons,
+    scan_internships,
     scan_professors,
     scan_universities,
 )
@@ -443,6 +445,196 @@ class TestScanProfessors(unittest.TestCase):
         res_blank = scan_professors("", "AI")
         self.assertEqual(res_blank["source"], "fallback")
         self.assertEqual(res_blank["professors"], [])
+
+
+class TestInternshipDiscovery(unittest.TestCase):
+    def test_user_agent_and_normalize_level(self) -> None:
+        self.assertEqual(USER_AGENT, "grad-visa-mcp/0.8.0")
+        for raw in ("internship", "intern", "j1", "j-1", "hospitality_intern", "trainee", "J-1"):
+            self.assertEqual(_normalize_level(raw), "internship")
+        self.assertEqual(_normalize_level("undergrad"), "undergraduate")
+        self.assertEqual(_normalize_level("graduate"), "graduate")
+        self.assertEqual(_normalize_level(None), "graduate")
+
+    def test_compute_upcoming_seasons_internship_dec_30_2026(self) -> None:
+        today = date(2026, 12, 30)
+        res = compute_upcoming_seasons(application_level="internship", today=today)
+        self.assertEqual(res["today"], "2026-12-30")
+        self.assertEqual(res["application_level"], "internship")
+        self.assertEqual(res["recommended_next_term"], "Summer 2027")
+
+        # Chronological by regular deadline
+        deadlines = [s["regular_deadline"] for s in res["seasons"]]
+        self.assertEqual(deadlines, sorted(deadlines))
+
+        # All 4 U.S. internship hiring windows represented
+        season_names = {s["season"] for s in res["seasons"]}
+        self.assertEqual(season_names, {"summer", "fall", "winter", "spring"})
+
+        by_term = {s["term"]: s for s in res["seasons"]}
+        self.assertIn("Summer 2027", by_term)
+        self.assertIn("Fall 2027", by_term)
+        self.assertIn("Winter 2028", by_term)
+        self.assertIn("Spring 2028", by_term)
+
+        self.assertEqual(by_term["Summer 2027"]["status"], "open_now")
+        self.assertIn("j-1", by_term["Summer 2027"]["notes"].lower())
+        self.assertIn("ds-2019", by_term["Summer 2027"]["notes"].lower())
+        self.assertIn("resort", by_term["Winter 2028"]["notes"].lower())
+        self.assertIn("rolling", by_term["Spring 2028"]["notes"].lower())
+
+        # Alias normalization works inside compute_upcoming_seasons
+        alias_res = compute_upcoming_seasons(application_level="j-1", today=today)
+        self.assertEqual(alias_res["application_level"], "internship")
+        self.assertEqual(alias_res["recommended_next_term"], "Summer 2027")
+
+    def test_scan_internships_hospitality_contract_and_no_emails(self) -> None:
+        required_keys = {
+            "name",
+            "country",
+            "state",
+            "homepage_url",
+            "ror_or_id",
+            "suggested_program",
+            "suggested_term",
+            "priority_deadline",
+            "final_deadline",
+            "intake_status",
+            "funding_signal",
+            "recommended_route",
+            "suggested_route",
+            "source",
+            "host_type",
+            "field",
+            "estimated_upfront_usd",
+            "estimated_monthly_stipend_usd",
+            "housing_option",
+            "affordability_tier",
+            "notes",
+        }
+        res = scan_internships(
+            query="Hotel Management",
+            field="hospitality",
+            season="summer",
+            limit=20,
+            today=date(2026, 12, 30),
+        )
+        self.assertEqual(res["source"], "curated_j1_directory")
+        self.assertEqual(res["application_level"], "internship")
+        self.assertEqual(res["recommended_next_term"], "Summer 2027")
+
+        items = res["internships"]
+        self.assertEqual(items, res["universities"])
+        names = {item["name"] for item in items}
+
+        # Verify all required hospitality hosts and J-1 sponsors are present
+        for expected_name in (
+            "Marriott International",
+            "Hilton Worldwide",
+            "Hyatt Hotels",
+            "Four Seasons Resorts",
+            "The Ritz-Carlton",
+            "Omni Hotels & Resorts",
+            "The Broadmoor",
+            "Walt Disney World Hospitality",
+            "HRC International",
+            "Alliance Abroad Group",
+            "CIEE Exchange",
+            "InterExchange Career Training",
+            "Intrax Global Internships",
+            "Cultural Vistas",
+        ):
+            self.assertIn(expected_name, names)
+
+        host_types = {item["host_type"] for item in items}
+        self.assertEqual(host_types, {"employer", "j1_sponsor"})
+        tiers = {item["affordability_tier"] for item in items}
+        self.assertEqual(tiers, {"affordable", "moderate", "expensive"})
+        housing = {item["housing_option"] for item in items}
+        self.assertEqual(housing, {"included", "subsidized", "self_paid"})
+
+        for item in items:
+            self.assertTrue(required_keys.issubset(item.keys()))
+            self.assertEqual(item["source"], "curated_j1_directory")
+            self.assertEqual(item["suggested_term"], "Summer 2027")
+            self.assertTrue(item["homepage_url"].startswith("https://"))
+            self.assertIsInstance(item["estimated_upfront_usd"], int)
+            self.assertIsInstance(item["estimated_monthly_stipend_usd"], int)
+            self.assertIn(item["recommended_route"], {"direct_host_plus_sponsor", "j1_sponsor_placement"})
+
+        # Default limit=8 includes BOTH hospitality hosts and J-1 sponsors
+        top8 = scan_internships(field="hospitality", limit=8, today=date(2026, 12, 30))["internships"]
+        self.assertEqual(len(top8), 8)
+        self.assertIn("employer", {i["host_type"] for i in top8})
+        self.assertIn("j1_sponsor", {i["host_type"] for i in top8})
+
+        # Zero fabricated emails anywhere in serialized response
+        serialized = json.dumps(res)
+        self.assertNotIn("@", serialized)
+
+    def test_scan_internships_food_science_and_software_engineering(self) -> None:
+        food_res = scan_internships(field="Food Science", limit=10, today=date(2026, 12, 30))
+        food_items = food_res["internships"]
+        self.assertTrue(len(food_items) >= 2)
+        food_names = [i["name"] for i in food_items]
+        self.assertIn("Purdue University Food Science R&D", food_names[:2])
+        self.assertIn("Cornell University Food Science R&D", food_names[:2])
+        self.assertNotIn("Four Seasons Resorts", food_names)
+
+        swe_res = scan_internships(query="Software Engineering", limit=10, today=date(2026, 12, 30))
+        swe_items = swe_res["internships"]
+        self.assertTrue(len(swe_items) >= 2)
+        swe_names = [i["name"] for i in swe_items]
+        self.assertIn("Google", swe_names[:2])
+        self.assertIn("Microsoft", swe_names[:2])
+
+        # Verify business and engineering entries also resolve cleanly
+        biz_names = [i["name"] for i in scan_internships(field="business", limit=10)["internships"]]
+        self.assertIn("Deloitte", biz_names)
+        self.assertIn("J.P. Morgan", biz_names)
+
+        eng_names = [i["name"] for i in scan_internships(field="engineering", limit=10)["internships"]]
+        self.assertIn("Siemens", eng_names)
+        self.assertIn("Boeing", eng_names)
+
+    def test_scan_internships_state_filter_and_limit_clamp(self) -> None:
+        fl_res = scan_internships(field="hospitality", state="FL", limit=10, today=date(2026, 12, 30))
+        self.assertTrue(len(fl_res["internships"]) >= 3)
+        for item in fl_res["internships"]:
+            self.assertEqual(item["state"], "Florida")
+
+        # Limit clamping: 0 -> 1, 99 -> <= 20
+        low = scan_internships(field="hospitality", limit=0, today=date(2026, 12, 30))
+        self.assertEqual(len(low["internships"]), 1)
+
+        high = scan_internships(limit=99, today=date(2026, 12, 30))
+        self.assertLessEqual(len(high["internships"]), 20)
+        self.assertEqual(len(high["internships"]), 20)
+
+    def test_scan_universities_delegates_for_internship_level(self) -> None:
+        def fail_if_called():
+            raise AssertionError("HTTP client should not be called for curated internship delegation")
+
+        with patch("app.discovery._make_http_client", side_effect=fail_if_called):
+            res = scan_universities(
+                query="hotel",
+                major="Hospitality",
+                application_level="j1",
+                season="summer",
+                state="CO",
+                limit=5,
+                today=date(2026, 12, 30),
+            )
+
+        self.assertEqual(res["source"], "curated_j1_directory")
+        self.assertEqual(res["application_level"], "internship")
+        self.assertEqual(res["recommended_next_term"], "Summer 2027")
+        self.assertEqual(len(res["universities"]), 1)
+        broadmoor = res["universities"][0]
+        self.assertEqual(broadmoor["name"], "The Broadmoor")
+        self.assertEqual(broadmoor["state"], "Colorado")
+        self.assertEqual(broadmoor["housing_option"], "included")
+        self.assertEqual(broadmoor["affordability_tier"], "affordable")
 
 
 if __name__ == "__main__":
