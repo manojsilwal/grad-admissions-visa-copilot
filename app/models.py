@@ -6,7 +6,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-ApplicationLevel = Literal["undergraduate", "graduate"]
+ApplicationLevel = Literal["undergraduate", "graduate", "internship"]
 SeasonName = Literal["fall", "spring", "summer", "winter"]
 IntakeSeason = Literal["auto", "fall", "spring", "summer", "winter"]
 UndergradDocStatus = Literal["ready", "in_progress", "missing", "not_applicable"]
@@ -19,14 +19,31 @@ DocumentCategory = Literal["academic", "testing", "english", "portfolio", "finan
 TaskStatus = Literal["open", "in_progress", "done", "blocked"]
 TaskPriority = Literal["low", "medium", "high"]
 VisaCategory = Literal["program_fit", "funding", "home_ties", "academic_history", "general"]
-CourseType = Literal["thesis_research", "coursework_professional", "undergrad_major", "either_unsure"]
+CourseType = Literal[
+    "thesis_research",
+    "coursework_professional",
+    "undergrad_major",
+    "j1_internship",
+    "either_unsure",
+]
 ApplicationRoute = Literal[
     "direct_university_rep",
     "professor_ra_ta_ga",
     "hybrid_both",
     "common_app_direct",
+    "j1_sponsor_placement",
+    "direct_host_plus_sponsor",
     "auto_recommend",
 ]
+FundingSource = Literal[
+    "",
+    "paid_stipend",
+    "assistantship_scholarship",
+    "family_savings",
+    "education_loan",
+    "mixed",
+]
+HousingProvided = Literal["", "included", "subsidized", "self_paid"]
 
 UNDERGRAD_DOC_KEYS: tuple[str, ...] = (
     "high_school_transcripts",
@@ -54,6 +71,12 @@ class StudentProfileUpsert(BaseModel):
     intake_season: IntakeSeason = "auto"
     course_type: CourseType = "either_unsure"
     application_route: ApplicationRoute = "auto_recommend"
+    funding_source: FundingSource = ""
+    annual_budget_usd: int | None = Field(default=None, ge=0, le=500000)
+    expected_stipend_monthly_usd: int | None = Field(default=None, ge=0, le=30000)
+    internship_duration_months: int | None = Field(default=None, ge=1, le=24)
+    housing_provided: HousingProvided = ""
+    home_ties_summary: str = Field(default="", max_length=600)
     undergrad_doc_readiness: dict[str, UndergradDocStatus] = Field(default_factory=dict)
     notes: str = Field(default="", max_length=1000)
 
@@ -65,6 +88,7 @@ class StudentProfileUpsert(BaseModel):
         self.target_us_program = self.target_us_program.strip()
         self.target_term = self.target_term.strip()
         self.test_scores_summary = self.test_scores_summary.strip()
+        self.home_ties_summary = self.home_ties_summary.strip()
 
         if self.prior_education and not self.bachelor_degree:
             self.bachelor_degree = self.prior_education

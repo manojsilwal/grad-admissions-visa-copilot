@@ -427,14 +427,41 @@ def create_app(database_url: str | None = None, settings: Settings | None = None
         application_level: str = Query(default="graduate"),
     ) -> dict[str, Any]:
         norm_level = application_level.strip().lower()
-        if norm_level not in {"undergraduate", "graduate"}:
+        if norm_level not in {"undergraduate", "graduate", "internship"}:
             raise HTTPException(
                 status_code=400,
-                detail="application_level must be 'undergraduate' or 'graduate'.",
+                detail="application_level must be 'undergraduate', 'graduate', or 'internship'.",
             )
         from app.discovery import compute_upcoming_seasons
 
         return compute_upcoming_seasons(application_level=norm_level)
+
+    @app.get("/api/visa-probability", tags=["visa"])
+    async def api_visa_probability(
+        request: Request,
+        store: GradVisaStore = Depends(_get_store),
+    ) -> dict[str, Any]:
+        from app.visa_probability import compute_visa_probability
+
+        workspace = store.get_workspace_state(request.state.user_id)
+        return compute_visa_probability(workspace)
+
+    @app.post("/api/visa-probability/simulate", tags=["visa"])
+    async def api_visa_probability_simulate(
+        request: Request,
+        store: GradVisaStore = Depends(_get_store),
+    ) -> dict[str, Any]:
+        """What-if simulation without mutating the database."""
+        from app.visa_probability import compute_visa_probability
+
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        if not isinstance(body, dict):
+            raise HTTPException(status_code=400, detail="Simulation overrides must be a JSON object.")
+        workspace = store.get_workspace_state(request.state.user_id)
+        return compute_visa_probability(workspace, overrides=body)
 
     @app.post("/api/discover", tags=["discovery"])
     async def api_discover(

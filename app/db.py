@@ -176,6 +176,12 @@ CREATE TABLE IF NOT EXISTS student_profile (
     recommended_route TEXT NOT NULL DEFAULT '',
     eligible_roles_json TEXT NOT NULL DEFAULT '[]',
     route_guidance TEXT NOT NULL DEFAULT '',
+    funding_source TEXT NOT NULL DEFAULT '',
+    annual_budget_usd INTEGER,
+    expected_stipend_monthly_usd INTEGER,
+    internship_duration_months INTEGER,
+    housing_provided TEXT NOT NULL DEFAULT '',
+    home_ties_summary TEXT NOT NULL DEFAULT '',
     undergrad_doc_readiness_json TEXT NOT NULL DEFAULT '{}',
     onboarding_completed INTEGER NOT NULL DEFAULT 0,
     notes TEXT NOT NULL DEFAULT '',
@@ -334,6 +340,12 @@ STUDENT_PROFILE_MIGRATION_COLUMNS: tuple[tuple[str, str], ...] = (
     ("target_us_program", "TEXT NOT NULL DEFAULT ''"),
     ("intake_season", "TEXT NOT NULL DEFAULT 'auto'"),
     ("undergrad_doc_readiness_json", "TEXT NOT NULL DEFAULT '{}'"),
+    ("funding_source", "TEXT NOT NULL DEFAULT ''"),
+    ("annual_budget_usd", "INTEGER"),
+    ("expected_stipend_monthly_usd", "INTEGER"),
+    ("internship_duration_months", "INTEGER"),
+    ("housing_provided", "TEXT NOT NULL DEFAULT ''"),
+    ("home_ties_summary", "TEXT NOT NULL DEFAULT ''"),
 )
 
 DOCUMENT_MIGRATION_COLUMNS: tuple[tuple[str, str], ...] = (
@@ -350,8 +362,24 @@ def _resolve_term_and_deadlines(
     """Resolve target term and seasonal priority/regular deadlines from live date-aware calendar."""
     from app.discovery import compute_upcoming_seasons
 
-    seasons_info = compute_upcoming_seasons(application_level=application_level)
+    try:
+        seasons_info = compute_upcoming_seasons(application_level=application_level)
+    except Exception:
+        seasons_info = {}
     seasons: list[dict[str, Any]] = list(seasons_info.get("seasons") or [])
+    if application_level == "internship" and (
+        not seasons or str(seasons_info.get("application_level") or "") != "internship"
+    ):
+        today_dt = datetime.now(timezone.utc).date()
+        default_term = (requested_term or "").strip()
+        if not default_term or default_term.lower() == "auto":
+            default_term = (
+                f"Summer {today_dt.year + 1}" if today_dt.month >= 9 else f"Summer {today_dt.year}"
+            )
+        prio_dl = (today_dt + timedelta(days=45)).isoformat()
+        reg_dl = (today_dt + timedelta(days=105)).isoformat()
+        return default_term, prio_dl, reg_dl, seasons_info
+
     recommended_term = str(seasons_info.get("recommended_next_term") or "Fall 2027")
 
     cleaned_req = (requested_term or "").strip()
@@ -424,7 +452,32 @@ def compute_route_guidance(payload: StudentProfileUpsert) -> tuple[str, list[str
         "professor_ra_ta_ga": "Through Professors (RA/TA/GA)",
         "hybrid_both": "Hybrid (Both)",
         "common_app_direct": "Common App / Direct University Portal",
+        "direct_host_plus_sponsor": "Direct Host Offer + Self-Arranged J-1 Sponsor",
+        "j1_sponsor_placement": "Full-Service J-1 Sponsor Placement",
     }
+
+    if payload.application_level == "internship":
+        recommended = "direct_host_plus_sponsor"
+        roles = [
+            "Paid Internship Stipend",
+            "Subsidized / Staff Housing",
+            "Meals on Shift",
+            "J-1 Completion Certificate",
+        ]
+        guidance = (
+            f"For your J-1 {target_prog} internship (from {prior_edu}), compare two routes: "
+            "(1) Direct Host Offer + Self-Arranged J-1 Sponsor (recommended) — secure a paid offer "
+            "directly from hotel/host HR and hire a Dept. of State designated sponsor only for DS-7002/DS-2019, "
+            "saving $1,200–$2,000 in sponsor fees versus full placement; or "
+            "(2) Full-Service J-1 Sponsor Placement — higher upfront fee (~$3,200+ est.) in exchange for "
+            "curated host matching and hand-holding. Always verify stipend vs housing and visa-denial refund terms."
+        )
+        if payload.application_route != "auto_recommend" and payload.application_route != recommended:
+            guidance += (
+                f" You selected '{route_labels.get(payload.application_route, payload.application_route)}'; "
+                "compare its total upfront fee against self-arranged sponsor pricing before paying."
+            )
+        return recommended, roles, guidance
 
     if payload.application_level == "undergraduate":
         recommended = "common_app_direct"
@@ -1832,6 +1885,9 @@ class GradVisaStore:
         rec["bachelor_degree"] = rec.get("bachelor_degree") or rec["prior_education"]
         rec["target_us_program"] = rec.get("target_us_program") or rec.get("target_us_master_program") or ""
         rec["target_us_master_program"] = rec.get("target_us_master_program") or rec["target_us_program"]
+        rec["funding_source"] = rec.get("funding_source") or ""
+        rec["housing_provided"] = rec.get("housing_provided") or ""
+        rec["home_ties_summary"] = rec.get("home_ties_summary") or ""
         rec["onboarding_completed"] = bool(rec.get("onboarding_completed"))
         return rec
 
@@ -1875,6 +1931,9 @@ class GradVisaStore:
                         target_us_program = {p}, target_term = {p}, intake_season = {p},
                         course_type = {p}, application_route = {p}, recommended_route = {p},
                         eligible_roles_json = {p}, route_guidance = {p},
+                        funding_source = {p}, annual_budget_usd = {p},
+                        expected_stipend_monthly_usd = {p}, internship_duration_months = {p},
+                        housing_provided = {p}, home_ties_summary = {p},
                         undergrad_doc_readiness_json = {p}, onboarding_completed = 1,
                         notes = {p}, updated_at = {p}
                     WHERE user_id = {p}
@@ -1896,6 +1955,12 @@ class GradVisaStore:
                         recommended_route,
                         roles_json,
                         route_guidance,
+                        payload.funding_source,
+                        payload.annual_budget_usd,
+                        payload.expected_stipend_monthly_usd,
+                        payload.internship_duration_months,
+                        payload.housing_provided,
+                        payload.home_ties_summary,
                         readiness_json,
                         payload.notes,
                         now,
@@ -1912,9 +1977,11 @@ class GradVisaStore:
                          research_or_work_experience, target_us_master_program, target_us_program,
                          target_term, intake_season, course_type, application_route,
                          recommended_route, eligible_roles_json, route_guidance,
+                         funding_source, annual_budget_usd, expected_stipend_monthly_usd,
+                         internship_duration_months, housing_provided, home_ties_summary,
                          undergrad_doc_readiness_json, onboarding_completed, notes,
                          created_at, updated_at)
-                    VALUES ({p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, 1, {p}, {p}, {p})
+                    VALUES ({p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, 1, {p}, {p}, {p})
                     """,
                     (
                         profile_id,
@@ -1935,6 +2002,12 @@ class GradVisaStore:
                         recommended_route,
                         roles_json,
                         route_guidance,
+                        payload.funding_source,
+                        payload.annual_budget_usd,
+                        payload.expected_stipend_monthly_usd,
+                        payload.internship_duration_months,
+                        payload.housing_provided,
+                        payload.home_ties_summary,
                         readiness_json,
                         payload.notes,
                         now,
@@ -2268,6 +2341,7 @@ class GradVisaStore:
     def get_workspace_state(self, user_id: str) -> dict[str, Any]:
         """Return full tenant-isolated overview + tables for instant MCP App UI hydration."""
         from app.requirements import classify_subject
+        from app.visa_probability import compute_visa_probability
 
         overview = self.get_dashboard_overview(user_id)
         exported = self.export_state(user_id)
@@ -2279,7 +2353,7 @@ class GradVisaStore:
             str(prof.get("bachelor_major") or ""),
             str(prof.get("application_level") or "graduate"),
         )
-        return {
+        workspace = {
             "user_id": user_id,
             "generated_at": overview["generated_at"],
             "onboarding_required": overview["onboarding_required"],
@@ -2289,6 +2363,8 @@ class GradVisaStore:
             "tables": exported["tables"],
             "uploaded_files": uploaded_files,
         }
+        workspace["visa_probability"] = compute_visa_probability(workspace)
+        return workspace
 
     def seed_quickstart_defaults(self, user_id: str, force: bool = False) -> dict[str, Any]:
         """Idempotently populate zero-PII quickstart defaults tailored to student_profile if present."""
@@ -2316,6 +2392,7 @@ class GradVisaStore:
         profile = self.get_student_profile(user_id)
         app_level = (profile or {}).get("application_level") or "graduate"
         is_undergrad = app_level == "undergraduate"
+        is_internship = app_level == "internship"
         intake_season = (profile or {}).get("intake_season") or "auto"
         requested_term = (profile or {}).get("target_term") or ""
         target_term, prio_dl, reg_dl, _ = _resolve_term_and_deadlines(
@@ -2334,21 +2411,222 @@ class GradVisaStore:
         target_program = (
             (profile or {}).get("target_us_program")
             or (profile or {}).get("target_us_master_program")
-            or ("B.S. Computer Science" if is_undergrad else "MS Computer Science")
+            or (
+                "Hotel & Hospitality J-1 Internship"
+                if is_internship
+                else ("B.S. Computer Science" if is_undergrad else "MS Computer Science")
+            )
         )
         prior_edu = (
             (profile or {}).get("prior_education")
             or (profile or {}).get("bachelor_degree")
-            or ("High School / +2" if is_undergrad else "your completed bachelor's degree")
+            or (
+                "Bachelor's in Hotel Management (Final Year)"
+                if is_internship
+                else ("High School / +2" if is_undergrad else "your completed bachelor's degree")
+            )
         )
         active_route = (profile or {}).get("application_route") or (
-            "common_app_direct" if is_undergrad else "hybrid_both"
+            "direct_host_plus_sponsor"
+            if is_internship
+            else ("common_app_direct" if is_undergrad else "hybrid_both")
         )
         is_direct = active_route == "direct_university_rep"
         readiness = (profile or {}).get("undergrad_doc_readiness") or {}
 
+        from app.requirements import classify_subject
+
+        subj_info = classify_subject(
+            target_program,
+            str((profile or {}).get("bachelor_major") or ""),
+            app_level,
+        )
+
         now = utc_now_iso()
-        if is_undergrad:
+        if is_internship:
+            if subj_info["key"] == "hospitality_hotel" or subj_info["key"] == "general":
+                uni_specs = [
+                    (
+                        "Marriott International",
+                        target_program,
+                        "prep",
+                        "priority_cutoff_alert",
+                        prio_dl,
+                        reg_dl,
+                        "Paid hourly stipend + meals on shift (housing varies)",
+                        "https://careers.marriott.com/",
+                        "Direct hotel HR route: pair offer with self-arranged J-1 sponsor to save ~$1,200–$2,000.",
+                    ),
+                    (
+                        "Hilton Worldwide",
+                        target_program,
+                        "prep",
+                        "priority_cutoff_alert",
+                        prio_dl,
+                        reg_dl,
+                        "Paid Front Office / F&B stipend + shift meals",
+                        "https://jobs.hilton.com/",
+                        "Confirm property-specific staff housing subsidy before accepting offer.",
+                    ),
+                    (
+                        "Hyatt Hotels Corporation",
+                        target_program,
+                        "prep",
+                        "researching",
+                        alt_prio_dl,
+                        reg_dl,
+                        "Paid internship + resort housing options",
+                        "https://careers.hyatt.com/",
+                        "Structured Culinary, F&B, and Rooms Division DS-7002 rotations.",
+                    ),
+                    (
+                        "Four Seasons Hotels & Resorts",
+                        target_program,
+                        "prep",
+                        "researching",
+                        alt_prio_dl,
+                        reg_dl,
+                        "Paid luxury training + meals on duty",
+                        "https://jobs.fourseasons.com/",
+                        "Strong luxury brand prestige supports J-1 DS-7002 credibility.",
+                    ),
+                    (
+                        "The Ritz-Carlton",
+                        target_program,
+                        "prep",
+                        "researching",
+                        alt_prio_dl,
+                        reg_dl,
+                        "Paid hospitality leadership track + shift meals",
+                        "https://careers.marriott.com/",
+                        "Verify self-arranged sponsor acceptance (HRC / Alliance Abroad / CIEE).",
+                    ),
+                    (
+                        "Omni Hotels & Resorts",
+                        target_program,
+                        "prep",
+                        "researching",
+                        reg_dl,
+                        later_reg_dl,
+                        "Paid stipend + subsidized staff housing at select resorts",
+                        "https://careers.omnihotels.com/",
+                        "Strong resort F&B and Rooms Division housing support.",
+                    ),
+                    (
+                        "The Broadmoor",
+                        target_program,
+                        "prep",
+                        "researching",
+                        reg_dl,
+                        later_reg_dl,
+                        "Paid 5-star resort training + employee housing",
+                        "https://www.broadmoor.com/careers",
+                        "Check monthly employee housing deduction against hourly wage.",
+                    ),
+                    (
+                        "HRC International (J-1 Sponsor)",
+                        target_program,
+                        "prep",
+                        "researching",
+                        prio_dl,
+                        reg_dl,
+                        "Designated J-1 Sponsor — compare Self-Arranged vs Full Placement fee",
+                        "https://www.hrc-international.com/",
+                        "Request itemized self-arranged DS-2019 fee vs full-placement fee + refund policy.",
+                    ),
+                ]
+            else:
+                uni_specs = [
+                    (
+                        "Cultural Vistas (J-1 Sponsor)",
+                        target_program,
+                        "prep",
+                        "priority_cutoff_alert",
+                        prio_dl,
+                        reg_dl,
+                        "Self-arranged DS-2019 sponsor (strong for STEM/Business/Design)",
+                        "https://culturalvistas.org/",
+                        "Compare self-arranged DS-2019 fee vs full-placement fees.",
+                    ),
+                    (
+                        "Intrax (J-1 Sponsor)",
+                        target_program,
+                        "prep",
+                        "priority_cutoff_alert",
+                        prio_dl,
+                        reg_dl,
+                        "Designated J-1 Intern/Trainee sponsor",
+                        "https://www.intraxinternships.com/",
+                        "Ask about DS-7002 turnaround time and visa-denial refund terms.",
+                    ),
+                    (
+                        "InterExchange (J-1 Sponsor)",
+                        target_program,
+                        "prep",
+                        "researching",
+                        alt_prio_dl,
+                        reg_dl,
+                        "Cost-competitive self-arranged DS-2019 sponsor",
+                        "https://www.interexchange.org/",
+                        "Verify health insurance inclusion and host EIN requirements.",
+                    ),
+                    (
+                        "CIEE (J-1 Sponsor)",
+                        target_program,
+                        "prep",
+                        "researching",
+                        alt_prio_dl,
+                        reg_dl,
+                        "J-1 Intern/Trainee sponsor with global support",
+                        "https://www.ciee.org/",
+                        "Compare total upfront fee + mandatory insurance cost.",
+                    ),
+                    (
+                        "Alliance Abroad (J-1 Sponsor)",
+                        target_program,
+                        "prep",
+                        "researching",
+                        alt_prio_dl,
+                        reg_dl,
+                        "Self-arranged & host-matched J-1 placements",
+                        "https://www.allianceabroad.com/",
+                        "Request itemized fee sheet before committing.",
+                    ),
+                    (
+                        f"Target U.S. Host #1 ({subj_info['label']})",
+                        target_program,
+                        "prep",
+                        "researching",
+                        reg_dl,
+                        later_reg_dl,
+                        "Target paid internship ($1,800+/mo est.)",
+                        "",
+                        "Replace with specific U.S. company offering paid DS-7002 training.",
+                    ),
+                    (
+                        f"Target U.S. Host #2 ({subj_info['label']})",
+                        target_program,
+                        "prep",
+                        "researching",
+                        reg_dl,
+                        later_reg_dl,
+                        "Check stipend vs local housing affordability",
+                        "",
+                        "Verify supervisor credentials and structured training phases.",
+                    ),
+                    (
+                        f"Target U.S. Host #3 ({subj_info['label']})",
+                        target_program,
+                        "prep",
+                        "researching",
+                        reg_dl,
+                        later_reg_dl,
+                        "Confirm remote/hybrid limits (J-1 requires mostly on-site)",
+                        "",
+                        "Ensure host can sign Form DS-7002 promptly.",
+                    ),
+                ]
+        elif is_undergrad:
             uni_specs = [
                 (
                     "Purdue University",
@@ -2707,7 +2985,99 @@ class GradVisaStore:
                 )
             purdue_id = uni_ids[0]
 
-            if is_undergrad:
+            if is_internship:
+                primary_host_name = uni_names[0][1] if uni_names else "Host Organization"
+                draft_1 = (
+                    purdue_id,
+                    f"{primary_host_name} HR / Internship Recruiting",
+                    "hr",
+                    f"J-1 {target_program} Application ({target_term}) — Stipend, Housing & DS-7002",
+                    (
+                        f"Hello {primary_host_name} Recruiting Team,\n\n"
+                        f"I am currently pursuing {prior_edu} and preparing for a structured U.S. J-1 "
+                        f"internship in {target_program} starting around {target_term}.\n\n"
+                        "Could you confirm whether your upcoming cohort accepts self-arranged J-1 interns "
+                        "(using a designated sponsor for DS-7002/DS-2019), the expected monthly/hourly stipend, "
+                        "meals on shift, and whether subsidized or staff housing is available?\n\n"
+                        "I have attached my updated CV and would welcome a brief interview.\n\n"
+                        "Best regards,\n[Your Name]"
+                    ),
+                    "Attach 1–2 page CV with practical rotations and references.",
+                )
+                draft_2 = (
+                    purdue_id,
+                    "J-1 Sponsor Coordinator (HRC / Alliance Abroad / CIEE)",
+                    "sponsor",
+                    f"Self-Arranged vs Full Placement Fee Comparison — J-1 {target_program}",
+                    (
+                        f"Hello J-1 Sponsor Team,\n\n"
+                        f"I am preparing for a {target_term} J-1 internship in {target_program} "
+                        f"while completing {prior_edu}.\n\n"
+                        "Could you send an itemized fee comparison between:\n"
+                        "1. Self-Arranged DS-2019 sponsorship (if I secure my own host offer), and\n"
+                        "2. Full-Service Placement.\n\n"
+                        "Please include required J-1 health insurance, SEVIS I-901 ($220), expected "
+                        "DS-7002/DS-2019 processing time, and your refund policy if the visa is denied.\n\n"
+                        "Thank you,\n[Your Name]"
+                    ),
+                    "No attachment required yet; share CV if requesting eligibility pre-check.",
+                )
+                draft_3 = (
+                    None,
+                    "University Registrar / Department Chair",
+                    "recommender",
+                    f"Request for Enrollment Verification & NOC — Pre-Graduation J-1 Internship ({target_term})",
+                    (
+                        f"Dear Registrar / Department Chair,\n\n"
+                        f"As an enrolled student in {prior_edu}, I am applying for an international "
+                        f"practical training internship ({target_program}) under the U.S. J-1 Intern category "
+                        f"for {target_term}, with the clear plan to return and complete my remaining degree requirements.\n\n"
+                        "Could your office issue (1) an official Enrollment Verification letter listing my "
+                        "remaining semesters and expected graduation date, and (2) a No Objection Certificate (NOC)?\n\n"
+                        "Thank you for your support.\n\n"
+                        "Sincerely,\n[Your Name]"
+                    ),
+                    "Provide student ID and expected internship dates to registrar offline.",
+                )
+                task_specs = [
+                    (purdue_id, "Check host stipend vs sponsor fees & housing cost", "prep", task_due_early, "high", "open", "Use the Visa & Cost Estimator to confirm net outcome before paying any placement fee."),
+                    (None, "Request Enrollment Verification & NOC from university registrar", "prep", task_due_mid, "high", "open", "Required for J-1 eligibility AND 214(b) return-to-graduate proof."),
+                    (purdue_id, "Draft Form DS-7002 training rotation plan", "outreach", task_due_prep, "high", "in_progress", "Outline phased rotations (e.g., Front Office, F&B, Operations) matching your degree."),
+                    (None, "Complete mock J-1 sponsor English oral interview", "outreach", task_due_outreach, "medium", "open", "Practice 30–60s answers on hospitality/field service scenarios and training goals."),
+                    (None, "Run J-1 visa mock interview (return-to-graduate ties & funding)", "visa", task_due_visa, "high", "open", "Focus on returning to complete your Bachelor's degree, DS-7002 fit, and upfront cost buffer."),
+                ]
+                reply_sender = "Sample Hospitality HR / J-1 Sponsor (Template)"
+                reply_role = "hr"
+                reply_summary = (
+                    "Sample triage entry: confirmed self-arranged J-1 interns are welcome, shared hourly stipend + staff housing option, and requested DS-7002 rotation preferences."
+                )
+                visa_specs = [
+                    (
+                        "home_ties",
+                        "You have not graduated yet — why will you return home after this J-1 internship?",
+                        "I am enrolled in my Bachelor's program and will return to finish my final semester and graduate.",
+                        f"I am completing {prior_edu} and have an official NOC and enrollment letter from my university confirming my remaining credits. I must return right after this {target_program} internship to finish my degree, graduate with my cohort, and begin my career back home.",
+                        "Strong 214(b) tie: cite Enrollment Verification, NOC, and exact remaining semesters.",
+                        4,
+                    ),
+                    (
+                        "funding",
+                        "How are you covering sponsor fees, flights, and living expenses for your J-1 internship?",
+                        "My upfront fees are covered by family savings/buffer and my monthly living costs are offset by the paid internship stipend.",
+                        "My upfront costs (sponsor fee, $220 SEVIS, $185 MRV, and flight) are covered by [family savings / liquid buffer], and my host provides a paid stipend plus [included/subsidized] housing covering my monthly living costs as reflected on my DS-2019.",
+                        "Keep figures exact and match your DS-2019 and bank proof.",
+                        4,
+                    ),
+                    (
+                        "program_fit",
+                        "How does this U.S. internship connect to your current degree and DS-7002 training plan?",
+                        "It gives me structured rotational exposure aligned with my coursework and DS-7002 objectives.",
+                        f"This {target_program} internship builds directly on my {prior_edu} coursework through structured, supervised rotations listed on my Form DS-7002 — not routine labor — so I can bring international standards back to my home-country career.",
+                        "Emphasize structured training objectives over general work.",
+                        4,
+                    ),
+                ]
+            elif is_undergrad:
                 draft_1 = (
                     purdue_id,
                     "International Undergraduate Admissions Representative",

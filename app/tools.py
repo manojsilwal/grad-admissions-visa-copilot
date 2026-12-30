@@ -64,7 +64,7 @@ UNDERGRAD_DOC_QUESTIONS: list[dict[str, str]] = [
 ONBOARDING_QUESTIONS: list[dict[str, str]] = [
     {
         "field": "application_level",
-        "question": "Are you applying for an Undergraduate (Bachelor's) program or a Graduate (Master's / PhD) program in the U.S.?",
+        "question": "Are you applying for an Undergraduate (Bachelor's), Graduate (Master's / PhD), or J-1 Internship program in the U.S.?",
     },
     {
         "field": "prior_education",
@@ -328,6 +328,12 @@ def summarize_tool_output(name: str, output: Any) -> str | None:
             f"{totals.get('drafts_awaiting_approval', 0)} drafts to review, "
             f"{totals.get('open_tasks', 0)} open tasks."
         )
+        vp = ws.get("visa_probability") or {}
+        if isinstance(vp, dict) and vp.get("probability_pct") is not None:
+            base_msg += (
+                f" Visa estimate: {vp['probability_pct']}% "
+                f"({vp.get('band', 'Moderate')}, {vp.get('visa_type', 'F-1')})."
+            )
         uploaded_files = ws.get("uploaded_files") or []
         files_hint = ""
         if uploaded_files:

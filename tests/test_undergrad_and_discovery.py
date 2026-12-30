@@ -188,8 +188,8 @@ class TestUndergradAndDiscovery(unittest.TestCase):
         self._tmpdir.cleanup()
         self._discovery_patch.stop()
 
-    def test_app_version_default_is_073(self) -> None:
-        self.assertEqual(Settings().app_version, "0.7.3")
+    def test_app_version_default_is_080(self) -> None:
+        self.assertEqual(Settings().app_version, "0.8.0")
 
     def test_undergraduate_profile_readiness_and_seeded_docs(self) -> None:
         readiness = {
