@@ -1007,6 +1007,7 @@ function seasonsHtml() {
   const arr = (S.seasons?.seasons || []).slice(0, 8); if (!arr.length) return '<div class="skel"></div>';
   const rec = S.seasons?.recommended_next_term;
   return `<div class="seasons">${arr.map(s => `<div class="season ${s.term === rec ? 'rec' : ''} ${s.status === 'closed' ? 'closed' : ''}"><div class="row between">${pill(s.status)}${s.term === rec ? '<span class="pill brand">Recommended</span>' : ''}</div><div class="tt">${esc(s.term)}</div>
+    ${s.course_start_date ? `<div class="small" style="font-weight:700;color:var(--text);margin:2px 0 5px">${level() === 'internship' ? 'Internship starts' : 'Classes start'} ~${esc(s.course_start_date)}${s.course_start_window ? ` <span class="muted" style="font-weight:600">(${esc(s.course_start_window)})</span>` : ''}</div>` : ''}
     <div class="small muted">Priority ${esc(s.priority_deadline)}</div><div class="small muted">Final ${esc(s.regular_deadline)}</div>${s.status !== 'closed' ? `<div class="small" style="margin-top:6px;font-weight:700;color:var(--brand)">${s.days_until_priority >= 0 ? s.days_until_priority + 'd to priority' : 'Priority passed · ' + s.days_until_regular + 'd to final'}</div>` : ''}</div>`).join('')}</div>`;
 }
 

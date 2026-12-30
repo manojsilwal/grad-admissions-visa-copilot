@@ -627,6 +627,25 @@ def _internship_season_deadlines(season: str, intake_year: int) -> tuple[date, d
     )
 
 
+def _season_start_info(season: str, intake_year: int, level: str) -> tuple[date, str]:
+    """Return (estimated_start_date, human_window_label) for a U.S. intake or J-1 window."""
+    if level == "internship":
+        if season == "summer":
+            return date(intake_year, 5, 15), f"May–Aug {intake_year}"
+        if season == "fall":
+            return date(intake_year, 9, 1), f"Sep–Dec {intake_year}"
+        if season == "winter":
+            return date(intake_year - 1, 12, 1), f"Dec {intake_year - 1}–Mar {intake_year}"
+        return date(intake_year, 1, 15), f"Jan–May {intake_year}"
+    if season == "fall":
+        return date(intake_year, 8, 25), f"Late Aug {intake_year}"
+    if season == "spring":
+        return date(intake_year, 1, 15), f"Mid Jan {intake_year}"
+    if season == "summer":
+        return date(intake_year, 5, 18), f"Mid May {intake_year}"
+    return date(intake_year, 1, 5), f"Early Jan {intake_year}"
+
+
 def _season_deadlines(season: str, intake_year: int, level: str) -> tuple[date, date, str]:
     """Return (priority_deadline, regular_deadline, base_note) for a U.S. intake."""
     if level == "internship":
@@ -685,6 +704,7 @@ def compute_upcoming_seasons(
     for year in range(ref_date.year - 1, ref_date.year + 3):
         for season in VALID_SEASONS:
             priority_dt, regular_dt, base_note = _season_deadlines(season, year, level)
+            start_dt, start_window = _season_start_info(season, year, level)
             days_until_priority = (priority_dt - ref_date).days
             days_until_regular = (regular_dt - ref_date).days
             if days_until_regular < -90 or days_until_regular > 485:
@@ -705,6 +725,8 @@ def compute_upcoming_seasons(
                     "status": status,
                     "priority_deadline": priority_dt.isoformat(),
                     "regular_deadline": regular_dt.isoformat(),
+                    "course_start_date": start_dt.isoformat(),
+                    "course_start_window": start_window,
                     "days_until_priority": days_until_priority,
                     "days_until_regular": days_until_regular,
                     "notes": note,
@@ -788,6 +810,8 @@ def _select_season_entry(seasonal: dict[str, Any], season: str | None) -> dict[s
         "term": rec_term or "Fall 2027",
         "priority_deadline": "",
         "regular_deadline": "",
+        "course_start_date": "",
+        "course_start_window": "",
         "status": "upcoming",
     }
 
@@ -1227,6 +1251,7 @@ def scan_internships(
             "suggested_term": chosen_season["term"],
             "priority_deadline": chosen_season["priority_deadline"],
             "final_deadline": chosen_season["regular_deadline"],
+            "course_start_date": chosen_season.get("course_start_date", ""),
             "intake_status": chosen_season["status"],
             "funding_signal": item["funding_signal"],
             "recommended_route": item["recommended_route"],
@@ -1348,6 +1373,7 @@ def scan_universities(
             "suggested_term": chosen_season["term"],
             "priority_deadline": chosen_season["priority_deadline"],
             "final_deadline": chosen_season["regular_deadline"],
+            "course_start_date": chosen_season.get("course_start_date", ""),
             "intake_status": chosen_season["status"],
             "suggested_route": suggested_route,
             "funding_signal": funding_signal,

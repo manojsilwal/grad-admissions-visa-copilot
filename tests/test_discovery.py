@@ -829,6 +829,21 @@ class TestInternshipDiscovery(unittest.TestCase):
             unset_res = scan_internships(field="hospitality", limit=4, today=date(2026, 12, 30))
         self.assertEqual(unset_res["source"], "curated_j1_directory")
 
+    def test_course_start_dates_included_for_grad_and_internship(self) -> None:
+        grad = compute_upcoming_seasons(application_level="graduate", today=date(2026, 12, 31))
+        by_term = {s["term"]: s for s in grad["seasons"]}
+        self.assertEqual(by_term["Fall 2027"]["course_start_date"], "2027-08-25")
+        self.assertEqual(by_term["Fall 2027"]["course_start_window"], "Late Aug 2027")
+        self.assertEqual(by_term["Spring 2028"]["course_start_date"], "2028-01-15")
+        self.assertEqual(by_term["Summer 2027"]["course_start_date"], "2027-05-18")
+        self.assertEqual(by_term["Winter 2028"]["course_start_date"], "2028-01-05")
+
+        intern = compute_upcoming_seasons(application_level="internship", today=date(2026, 12, 31))
+        iby = {s["term"]: s for s in intern["seasons"]}
+        self.assertEqual(iby["Summer 2027"]["course_start_date"], "2027-05-15")
+        self.assertEqual(iby["Summer 2027"]["course_start_window"], "May–Aug 2027")
+        self.assertEqual(iby["Winter 2028"]["course_start_date"], "2027-12-01")
+
 
 if __name__ == "__main__":
     unittest.main()
