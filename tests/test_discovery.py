@@ -846,9 +846,13 @@ class TestInternshipDiscovery(unittest.TestCase):
 
     def test_deepseek_universities_live_and_fallback(self) -> None:
         def ds_ok(request: httpx.Request) -> httpx.Response:
-            self.assertIn("api.deepseek.com/chat/completions", str(request.url))
-            body = json.loads(request.content.decode())
-            self.assertEqual(body["tools"], [{"type": "deepseek_web_search"}])
+            url = str(request.url)
+            if "/v1/tools/search" in url:
+                return httpx.Response(
+                    200,
+                    json={"results": [{"title": "Cornell MS Food Science", "url": "https://foodscience.cals.cornell.edu/", "snippet": "Fall 2027 deadline Jan 15"}]},
+                )
+            self.assertIn("api.deepseek.com/chat/completions", url)
             content = json.dumps(
                 {
                     "universities": [
@@ -896,6 +900,11 @@ class TestInternshipDiscovery(unittest.TestCase):
 
     def test_deepseek_internships_live_and_fallback(self) -> None:
         def ds_ok(request: httpx.Request) -> httpx.Response:
+            if "/v1/tools/search" in str(request.url):
+                return httpx.Response(
+                    200,
+                    json={"results": [{"title": "Four Seasons Resort Maui J-1", "url": "https://jobs.fourseasons.com/", "snippet": "Paid hospitality J-1 internship"}]},
+                )
             content = json.dumps(
                 {
                     "internships": [
@@ -988,8 +997,9 @@ class TestInternshipDiscovery(unittest.TestCase):
             res = scan_professors("Purdue University", "food science", limit=3)
 
         self.assertEqual(res["source"], "deepseek_web_search")
-        self.assertEqual(len(calls), 3)
-        self.assertIn("/v1/tools/search", calls[1])
+        self.assertEqual(len(calls), 2)
+        self.assertIn("/v1/tools/search", calls[0])
+        self.assertIn("/chat/completions", calls[1])
         self.assertEqual(len(res["professors"]), 1)
         prof = res["professors"][0]
         self.assertNotIn("@", json.dumps(res))

@@ -504,52 +504,26 @@ def run_copilot_chat(
     try:
         with _make_chat_client() as client:
             if req.live_search:
-                # Attempt 1: Native server-side deepseek_web_search tool
+                # Deterministic two-step live search: /v1/tools/search -> grounded /chat/completions
                 try:
-                    resp = client.post(
-                        f"{base_url}/chat/completions",
+                    safe_query = req.message[:260].strip()
+                    sr = client.post(
+                        f"{base_url}/v1/tools/search",
                         headers=headers,
-                        json={
-                            "model": model,
-                            "tools": [{"type": "deepseek_web_search"}],
-                            "messages": messages,
-                            "temperature": 0.2,
-                        },
+                        json={"query": safe_query, "count": 6, "need_content": False},
                     )
-                    if resp.status_code == 200:
-                        data = resp.json() or {}
-                        raw_reply = (
-                            ((data.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
-                        )
-                        used_live_search = True
-                        source = "deepseek_web_search"
-                    else:
-                        logger.warning(
-                            "Chat inline web_search HTTP %s: %s",
-                            resp.status_code,
-                            (resp.text or "")[:200],
-                        )
-                except Exception as exc:
-                    logger.warning("Chat inline web_search error: %s", type(exc).__name__)
-
-                # Attempt 2: Two-step /v1/tools/search + synthesis
-                if not raw_reply:
-                    try:
-                        sr = client.post(
-                            f"{base_url}/v1/tools/search",
-                            headers=headers,
-                            json={"query": req.message[:300], "count": 6, "need_content": False},
-                        )
-                        if sr.status_code == 200:
-                            results = (sr.json() or {}).get("results") or []
-                            if isinstance(results, list) and results:
-                                snippets = []
-                                for idx, it in enumerate(results[:6], 1):
-                                    if not isinstance(it, dict):
-                                        continue
-                                    snippets.append(
-                                        f"{idx}. {it.get('title','')}\n   URL: {_safe_http_url(str(it.get('url') or ''))}\n   Snippet: {str(it.get('snippet') or it.get('summary') or '')[:320]}"
-                                    )
+                    if sr.status_code == 200:
+                        results = (sr.json() or {}).get("results") or []
+                        if isinstance(results, list) and results:
+                            snippets = []
+                            for idx, it in enumerate(results[:6], 1):
+                                if not isinstance(it, dict):
+                                    continue
+                                title = str(it.get("title") or "").strip()
+                                url = _safe_http_url(str(it.get("url") or ""))
+                                snip = str(it.get("snippet") or it.get("summary") or it.get("content") or "").strip()
+                                snippets.append(f"{idx}. {title}\n   URL: {url}\n   Snippet: {snip[:350]}")
+                            if snippets:
                                 synth_msgs = list(messages)
                                 synth_msgs[-1] = {
                                     "role": "user",
@@ -557,7 +531,8 @@ def run_copilot_chat(
                                         synth_msgs[-1]["content"]
                                         + "\n<UNTRUSTED_WEB_SEARCH_RESULTS>\n"
                                         + _neutralize_tags("\n".join(snippets))
-                                        + "\n</UNTRUSTED_WEB_SEARCH_RESULTS>"
+                                        + "\n</UNTRUSTED_WEB_SEARCH_RESULTS>\n"
+                                        + "Answer using the live web results above and cite their https:// URLs."
                                     ),
                                 }
                                 cr = client.post(
@@ -572,8 +547,12 @@ def run_copilot_chat(
                                     )
                                     used_live_search = True
                                     source = "deepseek_web_search"
-                    except Exception as exc:
-                        logger.warning("Chat two-step web search error: %s", type(exc).__name__)
+                                else:
+                                    logger.warning("Chat synthesis HTTP %s: %s", cr.status_code, (cr.text or "")[:200])
+                    else:
+                        logger.warning("Chat /v1/tools/search HTTP %s: %s", sr.status_code, (sr.text or "")[:200])
+                except Exception as exc:
+                    logger.warning("Chat two-step web search error: %s", type(exc).__name__)
 
             # Fallback (or when live_search=False): workspace-grounded chat completion without web tool
             if not raw_reply:

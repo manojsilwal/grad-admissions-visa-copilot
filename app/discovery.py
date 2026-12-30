@@ -1171,7 +1171,70 @@ def _deepseek_web_json(
 
     try:
         with _make_deepseek_client() as client:
-            # Attempt 1: Native server-side deepseek_web_search tool
+            # Primary: Fast, deterministic two-step /v1/tools/search -> /chat/completions synthesis
+            try:
+                sr = client.post(
+                    f"{base_url}/v1/tools/search",
+                    headers=headers,
+                    json={
+                        "query": raw_search_query,
+                        "count": 8,
+                        "need_content": False,
+                    },
+                )
+                if sr.status_code == 200:
+                    s_data = sr.json() or {}
+                    results = s_data.get("results") or []
+                    if isinstance(results, list) and results:
+                        snippets = []
+                        for idx, item in enumerate(results[:8], 1):
+                            if not isinstance(item, dict):
+                                continue
+                            title = str(item.get("title") or "").strip()
+                            url = _safe_http_url(str(item.get("url") or ""))
+                            snip = str(item.get("snippet") or item.get("summary") or item.get("content") or "").strip()
+                            snippets.append(f"{idx}. {title}\n   URL: {url}\n   Snippet: {snip[:350]}")
+                        synth_user = (
+                            f"{user_prompt}\n\nLive web search results:\n"
+                            + "\n".join(snippets)
+                            + "\n\nReturn ONLY the requested JSON using facts grounded in the results above."
+                        )
+                        cr = client.post(
+                            f"{base_url}/chat/completions",
+                            headers=headers,
+                            json={
+                                "model": model,
+                                "messages": [
+                                    {"role": "system", "content": system_prompt},
+                                    {"role": "user", "content": synth_user},
+                                ],
+                                "temperature": 0.1,
+                            },
+                        )
+                        if cr.status_code == 200:
+                            c_data = cr.json() or {}
+                            content = (
+                                ((c_data.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+                            )
+                            parsed = _extract_json_payload(content)
+                            if parsed is not None:
+                                return parsed
+                        else:
+                            logger.warning(
+                                "DeepSeek synthesis HTTP %s: %s",
+                                cr.status_code,
+                                (cr.text or "")[:240],
+                            )
+                else:
+                    logger.warning(
+                        "DeepSeek /v1/tools/search HTTP %s: %s",
+                        sr.status_code,
+                        (sr.text or "")[:240],
+                    )
+            except Exception as exc:
+                logger.warning("DeepSeek two-step web search error: %s", type(exc).__name__)
+
+            # Secondary fallback: Native deepseek_web_search tool (only accept finished JSON stop)
             try:
                 resp = client.post(
                     f"{base_url}/chat/completions",
@@ -1188,13 +1251,13 @@ def _deepseek_web_json(
                 )
                 if resp.status_code == 200:
                     data = resp.json() or {}
-                    content = (
-                        ((data.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
-                    )
-                    parsed = _extract_json_payload(content)
-                    if parsed is not None:
-                        return parsed
-                    logger.warning("DeepSeek web_search returned non-JSON content; trying /v1/tools/search fallback.")
+                    choice = (data.get("choices") or [{}])[0]
+                    if choice.get("finish_reason") == "stop":
+                        content = (choice.get("message") or {}).get("content") or ""
+                        parsed = _extract_json_payload(content)
+                        if parsed is not None:
+                            return parsed
+                    logger.warning("DeepSeek inline web_search did not finish with JSON (finish_reason=%s).", choice.get("finish_reason"))
                 else:
                     logger.warning(
                         "DeepSeek inline web_search HTTP %s: %s",
@@ -1203,69 +1266,7 @@ def _deepseek_web_json(
                     )
             except Exception as exc:
                 logger.warning("DeepSeek inline web_search error: %s", type(exc).__name__)
-
-            # Attempt 2: Two-step /v1/tools/search + /chat/completions synthesis
-            try:
-                sr = client.post(
-                    f"{base_url}/v1/tools/search",
-                    headers=headers,
-                    json={
-                        "query": raw_search_query,
-                        "count": 8,
-                        "need_content": False,
-                    },
-                )
-                if sr.status_code != 200:
-                    logger.warning(
-                        "DeepSeek /v1/tools/search HTTP %s: %s",
-                        sr.status_code,
-                        (sr.text or "")[:240],
-                    )
-                    return None
-                s_data = sr.json() or {}
-                results = s_data.get("results") or []
-                if not isinstance(results, list) or not results:
-                    return None
-                snippets = []
-                for idx, item in enumerate(results[:8], 1):
-                    if not isinstance(item, dict):
-                        continue
-                    title = str(item.get("title") or "").strip()
-                    url = _safe_http_url(str(item.get("url") or ""))
-                    snip = str(item.get("snippet") or item.get("summary") or item.get("content") or "").strip()
-                    snippets.append(f"{idx}. {title}\n   URL: {url}\n   Snippet: {snip[:350]}")
-                synth_user = (
-                    f"{user_prompt}\n\nLive web search results:\n"
-                    + "\n".join(snippets)
-                    + "\n\nReturn ONLY the requested JSON using facts grounded in the results above."
-                )
-                cr = client.post(
-                    f"{base_url}/chat/completions",
-                    headers=headers,
-                    json={
-                        "model": model,
-                        "messages": [
-                            {"role": "system", "content": system_prompt},
-                            {"role": "user", "content": synth_user},
-                        ],
-                        "temperature": 0.1,
-                    },
-                )
-                if cr.status_code != 200:
-                    logger.warning(
-                        "DeepSeek synthesis HTTP %s: %s",
-                        cr.status_code,
-                        (cr.text or "")[:240],
-                    )
-                    return None
-                c_data = cr.json() or {}
-                content = (
-                    ((c_data.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
-                )
-                return _extract_json_payload(content)
-            except Exception as exc:
-                logger.warning("DeepSeek two-step web search error: %s", type(exc).__name__)
-                return None
+            return None
     except Exception as exc:
         logger.warning("DeepSeek client setup error: %s", type(exc).__name__)
         return None

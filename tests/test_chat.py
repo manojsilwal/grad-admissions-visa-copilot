@@ -109,9 +109,25 @@ class TestCopilotChatSecurity(unittest.TestCase):
         self.assertEqual(res.status_code, 422)
 
     def test_live_search_session_context_tenant_isolation_and_action_filtering(self) -> None:
+        seen_urls: list[str] = []
         seen_bodies: list[dict] = []
 
         def handler(request: httpx.Request) -> httpx.Response:
+            url = str(request.url)
+            seen_urls.append(url)
+            if "/v1/tools/search" in url:
+                return httpx.Response(
+                    200,
+                    json={
+                        "results": [
+                            {
+                                "title": "Cornell MS Food Science",
+                                "url": "https://www.cornell.edu",
+                                "snippet": "Top U.S. MS Food Science program.",
+                            }
+                        ]
+                    },
+                )
             body = json.loads(request.content.decode())
             seen_bodies.append(body)
             reply = (
@@ -183,11 +199,14 @@ class TestCopilotChatSecurity(unittest.TestCase):
         self.assertNotIn("sk-abcdefghijklmnopqrstuvwx", data["reply"])
         self.assertIn("[REDACTED]", data["reply"])
 
-        # Tool attached when live_search=True
-        self.assertEqual(seen_bodies[0]["tools"], [{"type": "deepseek_web_search"}])
+        # Two-step pipeline: /v1/tools/search -> /chat/completions with grounded results
+        self.assertTrue(any("/v1/tools/search" in u for u in seen_urls))
+        self.assertNotIn("tools", seen_bodies[0])
         user_content = seen_bodies[0]["messages"][-1]["content"]
         self.assertIn("<UNTRUSTED_WORKSPACE_DATA>", user_content)
         self.assertIn("<UNTRUSTED_BROWSER_CONTEXT>", user_content)
+        self.assertIn("<UNTRUSTED_WEB_SEARCH_RESULTS>", user_content)
+        self.assertIn("Cornell MS Food Science", user_content)
         self.assertIn("<UNTRUSTED_USER_MESSAGE>", user_content)
         self.assertIn("MS Food Science", user_content)
         self.assertIn("UC Davis", user_content)
