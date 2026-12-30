@@ -183,6 +183,70 @@
     .file-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 13px; background: var(--surface2); flex-wrap: wrap; }
     .file-item + .file-item { margin-top: 8px; }
     .file-item .grow { flex: 1; min-width: 180px; }
+
+    /* ---------- Stitch Master–Detail Documents ---------- */
+    .doc-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+    .doc-bar-meta { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; flex: 1; min-width: 220px; }
+    .doc-prog { display: inline-flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 600; color: var(--muted); }
+    .doc-prog .bar { width: 110px; height: 6px; }
+    .doc-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .doc-shell { display: grid; grid-template-columns: 248px minmax(0, 1fr); gap: 16px; align-items: start; }
+    .doc-rail { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 10px; box-shadow: var(--shadow); }
+    .doc-rail-label { font-size: 10.5px; font-weight: 800; letter-spacing: .07em; color: var(--muted); text-transform: uppercase; padding: 6px 10px 5px; }
+    .doc-rail-sep { height: 1px; background: var(--border); margin: 10px 8px; }
+    .doc-nav { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: transparent; color: var(--muted); border-radius: 10px; padding: 8px 10px; font-size: 12.5px; font-weight: 600; text-align: left; position: relative; transition: background .12s, color .12s; }
+    .doc-nav:hover { background: var(--surface2); color: var(--text); }
+    .doc-nav.on { background: var(--brand-soft); color: var(--text); box-shadow: inset 3px 0 0 var(--brand); }
+    .doc-nav .lbl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .doc-nav .cnt { font-size: 11px; font-weight: 700; color: var(--muted); flex: none; }
+    .doc-nav.on .cnt { color: var(--brand); }
+    .doc-nav .cnt.done { color: var(--ok); }
+    .doc-main { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; min-width: 0; }
+    .doc-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 18px 20px 14px; border-bottom: 1px solid var(--border); }
+    .doc-head h2 { font-size: 17px; font-weight: 800; letter-spacing: -.015em; }
+    .doc-head .sub { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+    .doc-seg { display: inline-flex; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 2px; gap: 2px; }
+    .doc-seg button { border: 0; background: transparent; color: var(--muted); border-radius: 8px; padding: 5px 11px; font-size: 11.5px; font-weight: 700; }
+    .doc-seg button.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+    .doc-row { display: flex; align-items: center; gap: 14px; padding: 15px 20px; border-bottom: 1px solid var(--border); transition: background .12s; }
+    .doc-row:hover { background: rgba(91,91,240,.04); }
+    .doc-row:last-child { border-bottom: 0; }
+    .doc-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--muted); }
+    .doc-dot.required { background: var(--bad); }
+    .doc-dot.conditional { background: var(--warn); }
+    .doc-dot.optional { background: var(--info); }
+    .doc-dot.not_required { background: var(--muted); }
+    .doc-dot.is-ready { background: var(--ok); }
+    .doc-row-body { flex: 1; min-width: 0; }
+    .doc-row-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 700; font-size: 13.5px; color: var(--text); }
+    .doc-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 7px; background: var(--surface2); color: var(--muted); border: 1px solid var(--border); max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .doc-row-sub { color: var(--muted); font-size: 12px; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .doc-row-ctrl { display: flex; align-items: center; gap: 8px; flex: none; }
+    select.status-sel { width: auto; min-width: 102px; border-radius: 99px; padding: 5px 12px; font-size: 11.5px; font-weight: 700; cursor: pointer; border: 1px solid var(--border); background: var(--surface2); color: var(--text); }
+    select.status-sel.missing { background: var(--bad-soft); color: var(--bad); border-color: transparent; }
+    select.status-sel.in_progress { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+    select.status-sel.ready, select.status-sel.submitted { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
+    .icon-btn { width: 30px; height: 30px; border-radius: 9px; border: 1px solid transparent; background: transparent; color: var(--muted); display: grid; place-items: center; padding: 0; flex: none; }
+    .icon-btn:hover { background: var(--surface2); color: var(--text); border-color: var(--border); }
+    .doc-foot { padding: 12px 20px; border-top: 1px solid var(--border); background: var(--surface); font-size: 12.5px; color: var(--muted); }
+    .doc-foot a { color: var(--brand); font-weight: 700; text-decoration: none; }
+    .doc-foot a:hover { text-decoration: underline; }
+    .cmp-wrap { overflow-x: auto; }
+    table.cmp { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    table.cmp th { text-align: left; padding: 11px 14px; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); border-bottom: 1px solid var(--border); white-space: nowrap; }
+    table.cmp td { padding: 12px 14px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    table.cmp tr:last-child td { border-bottom: 0; }
+    table.cmp tr.cmp-row { cursor: pointer; }
+    table.cmp tr.cmp-row:hover { background: var(--surface2); }
+    .doc-drawer { margin-bottom: 14px; }
+    @media (max-width: 900px) {
+      .doc-shell { grid-template-columns: 1fr; }
+      .doc-rail { display: flex; gap: 6px; overflow-x: auto; padding: 8px; align-items: center; -webkit-overflow-scrolling: touch; }
+      .doc-rail-label, .doc-rail-sep { display: none; }
+      .doc-nav { width: auto; flex: none; white-space: nowrap; padding: 6px 11px; }
+      .doc-row { flex-wrap: wrap; padding: 13px 14px; gap: 10px; }
+      .doc-row-sub { white-space: normal; }
+    }
     .sumgrid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); } .sumtile { background: var(--surface2); border-radius: 16px; padding: 13px 15px; position: relative; }
     .sumtile .k { font-size: 11px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; display: flex; gap: 6px; align-items: center; } .sumtile .v { font-weight: 800; font-size: 15px; margin-top: 4px; letter-spacing: -.01em; } .sumtile .ed { position: absolute; top: 8px; right: 8px; }
     .celebrate { text-align: center; padding: 34px 20px; } .celebrate .big { width: 70px; height: 70px; margin: 0 auto 14px; border-radius: 24px; display: grid; place-items: center; color: #fff; background: linear-gradient(135deg, var(--ok), #34d399); box-shadow: 0 10px 26px rgba(15,157,88,.35); }
@@ -337,7 +401,7 @@ const CUSTOM_SENTINEL = '__custom__';
 const S = {
   authed: null, me: null, ws: null, sync: null, seasons: null, view: 'home', wizard: null, wizardDismissed: false,
   disc: { query: '', major: '', season: '', state: '', uni: '', topic: '', unis: null, profs: null, srcU: '', srcP: '', noteP: '', busyU: false, busyP: false, seasonSel: '' },
-  draftId: null, question: null, cat: 'program_fit', score: 4, taskFilter: 'all', timer: null, stale: false, pulledAt: 0, uploading: false, docScope: 'all', syncingDocs: false,
+  draftId: null, question: null, cat: 'program_fit', score: 4, taskFilter: 'all', timer: null, stale: false, pulledAt: 0, uploading: false, docPane: 'admissions', docStatusFilter: 'all', uploadDrawerOpen: false, addDocOpen: false, attachDocId: '', syncingDocs: false,
   theme: localStorage.getItem('gv_theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
 };
 const T = () => S.ws?.tables || { universities: [], email_drafts: [], documents: [], incoming_replies: [], future_tasks: [], visa_qa_sessions: [], activity_history: [] };
@@ -776,15 +840,28 @@ function docsView() {
   const docById = Object.fromEntries(docs.map(d => [d.id, d]));
   const uniById = Object.fromEntries(unis.map(u => [u.id, u]));
   const fileById = Object.fromEntries(files.map(f => [f.id, f]));
-  if (S.docScope !== 'all' && S.docScope !== 'core' && !uniById[S.docScope]) S.docScope = 'all';
-  const subj = S.ws?.subject_profile || { label: profileTarget(P()) || 'General', test_type: 'GRE' };
+  const validPanes = new Set(['admissions', 'visa', 'files', 'compare']);
+  if (!validPanes.has(S.docPane) && !uniById[S.docPane]) S.docPane = 'admissions';
+  const subj = S.ws?.subject_profile || { label: profileTarget(P()) || 'General Studies', test_type: 'GRE' };
+
+  const isDone = d => d.status === 'ready' || d.status === 'submitted';
+  const countStats = arr => {
+    const req = arr.filter(d => (d.requirement_level || 'required') === 'required');
+    const done = req.filter(isDone).length;
+    return { req: req.length, done, all: arr.length };
+  };
+  const admDocs = docs.filter(d => d.bucket === 'admissions' && !d.university_id);
+  const visaDocs = docs.filter(d => d.bucket === 'visa' && !d.university_id);
+  const overall = countStats(docs);
+  const overallPct = overall.req ? Math.round(100 * overall.done / overall.req) : 0;
 
   const docSelectOpt = d => {
     const uName = d.university_id && uniById[d.university_id] ? `[${uniById[d.university_id].name.split(' (')[0]}] ` : '';
-    return `<option value="${esc(d.id)}">${esc(uName + d.title)}</option>`;
+    const sel = S.attachDocId === d.id ? 'selected' : '';
+    return `<option value="${esc(d.id)}" ${sel}>${esc(uName + d.title)}</option>`;
   };
-  const uploadCard = `<div class="card" style="margin-bottom:16px">
-    <div class="card-h">${ic('upload')}<h2>Files shared with Gemini</h2><span class="spacer"></span><span class="pill brand">${files.length} file${files.length === 1 ? '' : 's'}</span></div>
+  const uploadBoxHtml = (asDrawer = false) => `<div class="card ${asDrawer ? 'doc-drawer' : ''}" style="${asDrawer ? '' : 'border:0;box-shadow:none;padding:18px 20px'}">
+    <div class="card-h">${ic('upload')}<h2>Files shared with Gemini</h2><span class="spacer"></span><span class="pill brand">${files.length} file${files.length === 1 ? '' : 's'}</span>${asDrawer ? `<button type="button" class="icon-btn" data-a="close-upload" aria-label="Close upload drawer">${ic('x', 'sm')}</button>` : ''}</div>
     <div class="warn-note">${ic('help', 'sm')}<span>Files uploaded here are saved to your private account and readable directly inside Gemini Web. Never upload unredacted passport scans or bank account numbers.</span></div>
     <div class="dropzone" id="fileDrop">
       <div class="row" style="justify-content:center;gap:10px">
@@ -798,77 +875,127 @@ function docsView() {
       const linked = f.document_id ? docById[f.document_id] : null;
       const askPrompt = `Read my uploaded file "${f.filename}" (file ID: ${f.id}) and give me specific feedback`;
       return `<div class="file-item">
-        <span class="ico" style="width:34px;height:34px">${ic('paperclip', 'sm')}</span>
+        <span class="ico" style="width:32px;height:32px">${ic('paperclip', 'sm')}</span>
         <div class="grow">
-          <div class="t" style="font-weight:700;font-size:13px">${esc(f.filename)}</div>
+          <div style="font-weight:700;font-size:13px">${esc(f.filename)}</div>
           <div class="small muted">${fmtSize(f.size_bytes)}${linked ? ' · Linked: ' + esc(linked.title) : ''} · ${esc(ago(f.created_at))}</div>
         </div>
         ${pill(f.has_text ? 'ok' : 'info', f.has_text ? 'Readable by Gemini' : 'Stored binary')}
-        <button type="button" class="btn sm ghost" data-a="copy" data-t="${esc(askPrompt)}" title="Copy Gemini prompt" aria-label="Ask Gemini about ${esc(f.filename)}">${ic('sparkles', 'sm')} Ask Gemini</button>
-        <button type="button" class="btn sm ghost" data-a="file-dl" data-id="${esc(f.id)}" data-name="${esc(f.filename)}" title="Download file" aria-label="Download ${esc(f.filename)}">${ic('download', 'sm')}</button>
-        <button type="button" class="btn sm danger" data-a="file-del" data-id="${esc(f.id)}" data-name="${esc(f.filename)}" title="Delete file" aria-label="Delete ${esc(f.filename)}">${ic('trash', 'sm')}</button>
+        <button type="button" class="btn sm ghost" data-a="copy" data-t="${esc(askPrompt)}" title="Copy Gemini prompt">${ic('sparkles', 'sm')} Ask Gemini</button>
+        <button type="button" class="btn sm ghost" data-a="file-dl" data-id="${esc(f.id)}" data-name="${esc(f.filename)}" aria-label="Download ${esc(f.filename)}">${ic('download', 'sm')}</button>
+        <button type="button" class="btn sm danger" data-a="file-del" data-id="${esc(f.id)}" data-name="${esc(f.filename)}" aria-label="Delete ${esc(f.filename)}">${ic('trash', 'sm')}</button>
       </div>`;
-    }).join('')}</div>` : `<div class="small muted" style="margin-top:12px;text-align:center">No files uploaded yet. Upload a CV, SOP draft, or transcript notes to let Gemini review them directly.</div>`}
+    }).join('')}</div>` : `<div class="small muted" style="margin-top:14px;text-align:center">No files uploaded yet. Upload a CV, SOP draft, or transcript notes to review them in Gemini.</div>`}
   </div>`;
 
-  const scopeBar = `<div class="card" style="margin-bottom:16px">
-    <div class="row between" style="margin-bottom:10px">
-      <div class="row" style="gap:8px"><span class="pill brand">${ic('target', 'sm')} Subject: ${esc(subj.label)}</span><span class="pill info">Standardized test: ${esc(subj.test_type || 'GRE')}</span></div>
-      <button type="button" class="btn ghost sm" data-a="sync-uni-docs" ${S.syncingDocs ? 'disabled' : ''}>${ic('refresh', 'sm')} ${S.syncingDocs ? 'Syncing…' : 'Sync school requirements'}</button>
+  const addDocDrawer = S.addDocOpen ? `<div class="card doc-drawer">
+    <div class="card-h">${ic('plus')}<h2>Add a document</h2><span class="spacer"></span><button type="button" class="icon-btn" data-a="close-add-doc" aria-label="Close add document">${ic('x', 'sm')}</button></div>
+    <form data-form="add-doc"><div class="fgrid">
+      <label class="f">Title<input name="title" required placeholder="e.g. Research Writing Sample" /></label>
+      <label class="f">Applies to<select name="university_id"><option value="">Shared across all schools</option>${unis.map(u => `<option value="${esc(u.id)}" ${S.docPane === u.id ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select></label>
+      <label class="f">Packet<select name="bucket"><option value="admissions">Admissions</option><option value="visa" ${S.docPane === 'visa' ? 'selected' : ''}>Visa</option></select></label>
+      <label class="f">Requirement<select name="requirement_level"><option value="required">Compulsory</option><option value="conditional">Conditional</option><option value="optional">Optional</option><option value="not_required">Not needed</option></select></label>
+      <label class="f">Category<select name="category"><option value="academic">Academic</option><option value="english">English</option><option value="testing">Testing</option><option value="financial">Financial</option><option value="portfolio">Portfolio</option><option value="visa">Visa</option><option value="general">General</option></select></label>
+    </div><div class="row mt"><button class="btn sm">Save document</button><button type="button" class="btn ghost sm" data-a="close-add-doc">Cancel</button></div></form>
+  </div>` : '';
+
+  const topBar = `<div class="doc-bar">
+    <div class="doc-bar-meta">
+      <span class="pill brand">${ic('target', 'sm')} ${esc(subj.label)} · ${esc(subj.test_type || 'GRE')}</span>
+      <span class="doc-prog"><span class="bar"><i style="width:${overallPct}%"></i></span><span>${overall.done} / ${overall.req} compulsory ready</span></span>
     </div>
-    <div class="chips">
-      <button type="button" class="chip ${S.docScope === 'all' ? 'on' : ''}" data-a="doc-scope" data-val="all">All (${docs.length})</button>
-      <button type="button" class="chip ${S.docScope === 'core' ? 'on' : ''}" data-a="doc-scope" data-val="core">Shared core (${docs.filter(d => !d.university_id).length})</button>
-      ${unis.map(u => {
-        const ud = docs.filter(d => d.university_id === u.id);
-        const pending = ud.filter(d => (d.requirement_level || 'required') === 'required' && d.status !== 'ready' && d.status !== 'submitted').length;
-        const shortName = u.name.split(' (')[0];
-        return `<button type="button" class="chip ${S.docScope === u.id ? 'on' : ''}" data-a="doc-scope" data-val="${esc(u.id)}">${esc(shortName)}${pending ? ` · ${pending} req` : ''}</button>`;
-      }).join('')}
+    <div class="doc-actions">
+      <button type="button" class="btn ghost sm" data-a="toggle-add-doc">${ic('plus', 'sm')} Add doc</button>
+      <button type="button" class="btn ghost sm" data-a="sync-uni-docs" ${S.syncingDocs ? 'disabled' : ''}>${ic('refresh', 'sm')} ${S.syncingDocs ? 'Syncing…' : 'Sync schools'}</button>
+      <button type="button" class="btn sm" data-a="toggle-upload">${ic('upload', 'sm')} Upload file</button>
     </div>
   </div>`;
 
-  const renderRow = d => {
+  const admSt = countStats(admDocs);
+  const visaSt = countStats(visaDocs);
+  const rail = `<aside class="doc-rail" aria-label="Document packets and universities">
+    <div class="doc-rail-label">Core packets</div>
+    <button type="button" class="doc-nav ${S.docPane === 'admissions' ? 'on' : ''}" data-a="doc-pane" data-val="admissions"><span class="lbl">Admissions Core</span><span class="cnt ${admSt.req && admSt.done === admSt.req ? 'done' : ''}">${admSt.done}/${admSt.req}</span></button>
+    <button type="button" class="doc-nav ${S.docPane === 'visa' ? 'on' : ''}" data-a="doc-pane" data-val="visa"><span class="lbl">F-1 Visa Packet</span><span class="cnt ${visaSt.req && visaSt.done === visaSt.req ? 'done' : ''}">${visaSt.done}/${visaSt.req}</span></button>
+    <button type="button" class="doc-nav ${S.docPane === 'files' ? 'on' : ''}" data-a="doc-pane" data-val="files"><span class="lbl">Uploaded Files</span><span class="cnt">${files.length}</span></button>
+    <button type="button" class="doc-nav ${S.docPane === 'compare' ? 'on' : ''}" data-a="doc-pane" data-val="compare">${ic('landmark', 'sm')}<span class="lbl">Compare Schools</span></button>
+    ${unis.length ? `<div class="doc-rail-sep"></div><div class="doc-rail-label">By university (${unis.length})</div>
+    ${unis.map(u => {
+      const st = countStats(docs.filter(d => d.university_id === u.id));
+      const shortName = u.name.split(' (')[0].replace('University of ', 'U. ');
+      return `<button type="button" class="doc-nav ${S.docPane === u.id ? 'on' : ''}" data-a="doc-pane" data-val="${esc(u.id)}" title="${esc(u.name)}"><span class="lbl">${esc(shortName)}</span><span class="cnt ${st.done === st.req ? 'done' : ''}">${st.done}/${st.req}${st.done === st.req ? ' ✓' : ''}</span></button>`;
+    }).join('')}` : ''}
+  </aside>`;
+
+  const reqLabel = l => ({ required: 'Compulsory', conditional: 'Conditional', optional: 'Optional', not_required: 'Not needed' }[l || 'required'] || l);
+  const renderCleanRow = d => {
     const att = d.file_ref && fileById[d.file_ref];
-    const cat = d.category && d.category !== 'general' ? `<span class="pill">${esc(CAT_LABEL[d.category] || d.category)}</span>` : '';
-    return `<div class="item" style="align-items:flex-start;flex-wrap:wrap">
-      <div class="grow" style="min-width:220px">
-        <div class="t" style="font-size:13px">${esc(d.title)}</div>
-        <div class="row" style="gap:5px;margin-top:4px">${reqPill(d.requirement_level)}${cat}${att ? `<span class="pill brand">${ic('paperclip', 'sm')} ${esc(att.filename)}</span>` : ''}</div>
-        ${d.notes ? `<div class="s" style="margin-top:4px">${esc(d.notes)}</div>` : ''}
+    const req = d.requirement_level || 'required';
+    const dotCls = isDone(d) ? 'is-ready' : req;
+    const cat = d.category && d.category !== 'general' ? (CAT_LABEL[d.category] || d.category) : '';
+    const noteClean = d.notes ? String(d.notes).replace(/^[^:]{3,42}:\s*/, '') : '';
+    const subParts = [reqLabel(req) + (cat ? ' · ' + cat : '')];
+    if (noteClean) subParts.push(noteClean);
+    return `<div class="doc-row">
+      <span class="doc-dot ${esc(dotCls)}" title="${esc(reqLabel(req))}"></span>
+      <div class="doc-row-body">
+        <div class="doc-row-title"><span>${esc(d.title)}</span>${att ? `<span class="doc-chip" title="${esc(att.filename)}">${ic('paperclip', 'sm')} ${esc(att.filename)}</span>` : ''}</div>
+        <div class="doc-row-sub" title="${esc(subParts.join(' — '))}">${esc(subParts.join(' — '))}</div>
       </div>
-      <span class="seg">${DOC_SEG.map(([v, l]) => `<button class="${d.status === v ? 'on ' + v : ''}" data-a="doc-set" data-id="${esc(d.id)}" data-status="${v}">${l}</button>`).join('')}</span>
+      <div class="doc-row-ctrl">
+        <select class="status-sel ${esc(d.status)}" data-doc-status="${esc(d.id)}" aria-label="Status for ${esc(d.title)}">${DOC_SEG.map(([v, l]) => `<option value="${v}" ${d.status === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+        <button type="button" class="icon-btn" data-a="doc-attach" data-id="${esc(d.id)}" title="Attach file" aria-label="Attach file to ${esc(d.title)}">${ic('paperclip', 'sm')}</button>
+      </div>
     </div>`;
   };
 
-  const grp = (b, title, icon) => {
-    const items = docs.filter(d => d.bucket === b && !d.university_id);
-    const reqItems = items.filter(d => (d.requirement_level || 'required') === 'required');
-    const pc = reqItems.length ? Math.round(100 * reqItems.filter(x => x.status === 'ready' || x.status === 'submitted').length / reqItems.length) : 0;
-    return `<div class="card"><div class="card-h">${ic(icon)}<h2>${title}</h2><span class="spacer"></span><span class="pill ${pc === 100 ? 'ok' : 'brand'}">${pc}% compulsory</span></div><div class="bar" style="margin-bottom:14px"><i style="width:${pc}%"></i></div>
-    ${items.map(renderRow).join('') || `<div class="empty">${ic('file')}Nothing here yet</div>`}</div>`;
-  };
+  let mainHtml = '';
+  if (S.docPane === 'files') {
+    mainHtml = uploadBoxHtml(false);
+  } else if (S.docPane === 'compare') {
+    const pickCat = (arr, cat) => arr.find(d => d.category === cat);
+    const cell = d => d ? `<span title="${esc(d.notes || '')}">${reqPill(d.requirement_level)}</span>` : '<span class="muted small">—</span>';
+    mainHtml = `<div class="doc-head">
+      <div><h2>Compare school requirements</h2><div class="sub">Side-by-side policies for ${esc(subj.label)} — click any school to manage its checklist</div></div>
+    </div>
+    <div class="cmp-wrap"><table class="cmp">
+      <thead><tr><th>University</th><th>English</th><th>${esc(subj.test_type || 'Test')}</th><th>Financial</th><th>Subject req</th></tr></thead>
+      <tbody>${unis.map(u => {
+        const ud = docs.filter(d => d.university_id === u.id);
+        const subjDoc = ud.find(d => d.category === 'portfolio' || d.category === 'academic');
+        return `<tr class="cmp-row" data-a="doc-pane" data-val="${esc(u.id)}"><td><b>${esc(u.name.split(' (')[0])}</b><div class="small muted">${esc(u.program)}</div></td><td>${cell(pickCat(ud, 'english'))}</td><td>${cell(pickCat(ud, 'testing'))}</td><td>${cell(pickCat(ud, 'financial'))}</td><td>${cell(subjDoc)}</td></tr>`;
+      }).join('') || `<tr><td colspan="5" class="empty">No universities added yet.</td></tr>`}</tbody>
+    </table></div>`;
+  } else {
+    let title = 'Admissions Core';
+    let sub = 'Shared documents across all target schools';
+    let items = admDocs;
+    if (S.docPane === 'visa') {
+      title = 'F-1 Visa Packet';
+      sub = 'Required documents for I-20, DS-160 & consular interview';
+      items = visaDocs;
+    } else if (uniById[S.docPane]) {
+      const u = uniById[S.docPane];
+      title = u.name;
+      sub = `${u.program} · ${u.term}${u.priority_deadline ? ' · Priority ' + u.priority_deadline : ''}`;
+      items = docs.filter(d => d.university_id === u.id);
+    }
+    const st = countStats(items);
+    const pct = st.req ? Math.round(100 * st.done / st.req) : 100;
+    const filtered = items.filter(d => S.docStatusFilter === 'pending' ? !isDone(d) : S.docStatusFilter === 'done' ? isDone(d) : true);
+    mainHtml = `<div class="doc-head">
+      <div><div class="row" style="gap:10px"><h2>${esc(title)}</h2><span class="pill ${pct === 100 ? 'ok' : 'brand'}">${st.req ? pct + '% compulsory' : 'No compulsory items'}</span></div><div class="sub">${esc(sub)}</div></div>
+      <div class="doc-seg" role="tablist" aria-label="Filter status">
+        <button type="button" class="${S.docStatusFilter === 'all' ? 'on' : ''}" data-a="doc-filter" data-val="all">All</button>
+        <button type="button" class="${S.docStatusFilter === 'pending' ? 'on' : ''}" data-a="doc-filter" data-val="pending">Pending</button>
+        <button type="button" class="${S.docStatusFilter === 'done' ? 'on' : ''}" data-a="doc-filter" data-val="done">Ready</button>
+      </div>
+    </div>
+    <div>${filtered.length ? filtered.map(renderCleanRow).join('') : `<div class="empty">${items.length ? 'No items match this filter.' : 'No requirements yet — click "Sync schools" above.'}</div>`}</div>
+    ${unis.length ? `<div class="doc-foot">Need to check ${esc(subj.test_type || 'GRE')}, IELTS, or financial rules across every school? <a href="#docs" data-a="doc-pane" data-val="compare">Compare all schools →</a></div>` : ''}`;
+  }
 
-  const targetUnis = S.docScope === 'all' ? unis : (S.docScope === 'core' ? [] : unis.filter(u => u.id === S.docScope));
-  const uniCards = targetUnis.map(u => {
-    const items = docs.filter(d => d.university_id === u.id);
-    const reqItems = items.filter(d => (d.requirement_level || 'required') === 'required');
-    const reqDone = reqItems.filter(d => d.status === 'ready' || d.status === 'submitted').length;
-    return `<div class="card"><div class="card-h">${ic('landmark')}<h2>${esc(u.name)}</h2><span class="spacer"></span><span class="pill ${reqItems.length && reqDone === reqItems.length ? 'ok' : 'warn'}">${reqDone}/${reqItems.length} compulsory</span></div>
-    ${items.map(renderRow).join('') || `<div class="small muted">No school-specific requirements yet. Click "Sync school requirements" above to generate them.</div>`}</div>`;
-  }).join('');
-
-  const coreSection = (S.docScope === 'all' || S.docScope === 'core') ? `<div class="grid g2">${grp('admissions', 'Shared Admissions Packet', 'file')}${grp('visa', 'F-1 Visa Packet', 'plane')}</div>` : '';
-  const uniSection = uniCards ? `<div class="mt"><h2 style="font-size:15px;font-weight:800;margin-bottom:12px">University-specific requirements</h2><div class="grid g2">${uniCards}</div></div>` : '';
-
-  return `${uploadCard}${scopeBar}${coreSection}${uniSection}
-  <details class="add"><summary>${ic('plus', 'sm')} Add a document</summary><form data-form="add-doc"><div class="fgrid">
-    <label class="f">Title<input name="title" required /></label>
-    <label class="f">Applies to<select name="university_id"><option value="">Shared across all schools</option>${unis.map(u => `<option value="${esc(u.id)}">${esc(u.name)}</option>`).join('')}</select></label>
-    <label class="f">Packet<select name="bucket"><option value="admissions">Admissions</option><option value="visa">Visa</option></select></label>
-    <label class="f">Requirement<select name="requirement_level"><option value="required">Compulsory</option><option value="conditional">Conditional</option><option value="optional">Optional</option><option value="not_required">Not needed</option></select></label>
-    <label class="f">Category<select name="category"><option value="academic">Academic</option><option value="english">English</option><option value="testing">Testing</option><option value="financial">Financial</option><option value="portfolio">Portfolio</option><option value="visa">Visa</option><option value="general">General</option></select></label>
-  </div><div><button class="btn">Save</button></div></form></details>`;
+  return `${topBar}${S.uploadDrawerOpen && S.docPane !== 'files' ? uploadBoxHtml(true) : ''}${addDocDrawer}<div class="doc-shell">${rail}<section class="doc-main">${mainHtml}</section></div>`;
 }
 
 function tasksView() {
@@ -952,8 +1079,14 @@ document.addEventListener('click', async ev => {
     case 'wiz-done': S.wizard = null; S.view = d.v; render(); break;
     case 'task-set': { const x = T().future_tasks.find(t => t.id === d.id); if (!x) break; await act('manage_applications', { tasks: [{ id: x.id, title: x.title, phase: x.phase, due_date: x.due_date, priority: x.priority, status: d.status, notes: x.notes || '', university_id: x.university_id }] }, d.status === 'done' ? 'Task completed' : 'Task updated'); break; }
     case 'doc-set': { const x = T().documents.find(t => t.id === d.id); if (!x) break; await act('manage_applications', { documents: [{ id: x.id, title: x.title, bucket: x.bucket, status: d.status, university_id: x.university_id, file_ref: x.file_ref || '', notes: x.notes || '', requirement_level: x.requirement_level || 'required', category: x.category || 'general' }] }); break; }
-    case 'doc-scope': S.docScope = d.val; render(); break;
-    case 'open-school-docs': S.docScope = d.id; S.view = 'docs'; render(); window.scrollTo(0, 0); break;
+    case 'doc-pane': S.docPane = d.val; S.docStatusFilter = 'all'; render(); break;
+    case 'doc-filter': S.docStatusFilter = d.val; render(); break;
+    case 'toggle-upload': S.uploadDrawerOpen = !S.uploadDrawerOpen; if (!S.uploadDrawerOpen) S.attachDocId = ''; render(); break;
+    case 'close-upload': S.uploadDrawerOpen = false; S.attachDocId = ''; render(); break;
+    case 'doc-attach': S.attachDocId = d.id; S.uploadDrawerOpen = true; render(); break;
+    case 'toggle-add-doc': S.addDocOpen = !S.addDocOpen; render(); break;
+    case 'close-add-doc': S.addDocOpen = false; render(); break;
+    case 'open-school-docs': S.docPane = d.id; S.docStatusFilter = 'all'; S.view = 'docs'; setViewHash('docs'); render(); window.scrollTo(0, 0); break;
     case 'sync-uni-docs': { S.syncingDocs = true; render(); try { const res = await api('/api/documents/sync-requirements', { method: 'POST' }); await pull({ silent: true, force: true }); const n = res?.sync_result?.documents_created || 0; toast(n ? `Added ${n} school-specific requirement(s)` : 'All school requirements are already up to date'); } catch (e) { toast(e.message, 'err'); } finally { S.syncingDocs = false; render(); } break; }
     case 'uni-advance': { const s = T().universities.find(t => t.id === d.id); if (!s) break; await act('manage_applications', { universities: [{ id: s.id, name: s.name, program: s.program, term: s.term, phase: d.phase, status: s.status, priority_deadline: s.priority_deadline, final_deadline: s.final_deadline, funding_signal: s.funding_signal, portal_url: s.portal_url, notes: s.notes || '' }] }, `Moved to ${PHASE_LABEL[d.phase]}`); break; }
     case 'open-draft': S.draftId = d.id; S.view = 'emails'; render(); break;
@@ -999,6 +1132,12 @@ document.addEventListener('change', ev => {
     }
     return;
   }
+  if (el.dataset.docStatus) {
+    const docId = el.dataset.docStatus;
+    const x = T().documents.find(t => t.id === docId);
+    if (x) act('manage_applications', { documents: [{ id: x.id, title: x.title, bucket: x.bucket, status: el.value, university_id: x.university_id, file_ref: x.file_ref || '', notes: x.notes || '', requirement_level: x.requirement_level || 'required', category: x.category || 'general' }] });
+    return;
+  }
   if (el.dataset.bindCheck && S.wizard) S.wizard.data[el.dataset.bindCheck] = el.checked;
   if (el.id === 'fileInput' && el.files?.[0]) {
     const docId = $('#fileDocSelect')?.value || '';
@@ -1030,7 +1169,7 @@ document.addEventListener('submit', async ev => {
     try { const o = await api('/api/discover', { method: 'POST', body: { mode: 'professors', application_level: 'graduate', university_for_professors: v.uni, major_or_topic: v.topic, limit: 6 } }); S.disc.profs = o.professors_found || []; S.disc.noteP = o.sources?.professors_note || ''; } catch (e) { toast(e.message, 'err'); S.disc.profs = []; }
     S.disc.busyP = false; render(); }
   if (k === 'add-school') await act('manage_applications', { universities: [{ name: v.name, program: v.program, term: P()?.target_term || 'Fall 2027', phase: 'prep', priority_deadline: v.priority_deadline || null, final_deadline: v.final_deadline || null, generate_requirements: true }] }, 'School added with tailored requirements');
-  if (k === 'add-doc') await act('manage_applications', { documents: [{ title: v.title, bucket: v.bucket, status: 'missing', university_id: v.university_id || null, requirement_level: v.requirement_level || 'required', category: v.category || 'general' }] }, 'Document added');
+  if (k === 'add-doc') { await act('manage_applications', { documents: [{ title: v.title, bucket: v.bucket, status: 'missing', university_id: v.university_id || null, requirement_level: v.requirement_level || 'required', category: v.category || 'general' }] }, 'Document added'); S.addDocOpen = false; render(); }
   if (k === 'add-task') await act('manage_applications', { tasks: [{ title: v.title, due_date: v.due_date || null, priority: v.priority, status: 'open', phase: 'prep' }] }, 'Task added');
   if (k === 'new-draft') { const o = await act('manage_communications', { create_drafts: [{ recipient_name: v.recipient_name, recipient_role: 'professor', subject: v.subject, body: v.body }] }, 'Draft created'); if (o?.created_drafts?.[0]) { S.draftId = o.created_drafts[0].id; render(); } }
   if (k === 'save-draft') await act('manage_communications', { edit_drafts: [{ id, recipient_name: v.recipient_name, subject: v.subject, body: v.body, attachment_reminder: v.attachment_reminder }] }, 'Saved — approval reset so you can re-review');

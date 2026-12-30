@@ -636,7 +636,7 @@ _SCHOOL_POLICIES: list[tuple[tuple[str, ...], dict[str, Any]]] = [
         {
             "grad_eng": ("required", "IELTS 6.0–7.0, TOEFL 75–100, or Duolingo 120 depending on department."),
             "ug_eng": ("required", "IELTS 6.5, TOEFL 75–83, or Duolingo 120 accepted."),
-            "grad_gre": ("optional", "GRE optional for CU Boulder CS and many engineering tracks."),
+            "grad_gre": ("optional", "GRE optional for many CU Boulder graduate tracks; verify your department."),
             "ug_sat": ("optional", "Test-optional for CU Boulder undergraduate admission."),
             "fin": ("conditional", "Post-admit bank statement required for Form I-20."),
             "wes": False,

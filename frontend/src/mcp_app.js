@@ -134,7 +134,7 @@ const S = {
   dashboardUrl: "",
   wizard: null,
   wizardDismissed: false,
-  docScope: "all",
+  docPane: "admissions",
   draftId: null,
   question: null,
   cat: "program_fit",
@@ -600,49 +600,52 @@ function docsView() {
   const files = filesList();
   const uniById = Object.fromEntries(unis.map((u) => [u.id, u]));
   const fileById = Object.fromEntries(files.map((f) => [f.id, f]));
-  if (S.docScope !== "all" && S.docScope !== "core" && !uniById[S.docScope]) S.docScope = "all";
+  if (!new Set(["admissions", "visa", "files", "compare"]).has(S.docPane) && !uniById[S.docPane]) S.docPane = "admissions";
   const subj = S.ws?.subject_profile || { label: profileTarget(P()) || "General", test_type: "GRE" };
   const webDocsUrl = S.dashboardUrl ? `${S.dashboardUrl}/#docs` : "";
+  const isDone = (d) => d.status === "ready" || d.status === "submitted";
+  const countSt = (arr) => { const req = arr.filter((d) => (d.requirement_level || "required") === "required"); return { req: req.length, done: req.filter(isDone).length }; };
+  const admDocs = docs.filter((d) => d.bucket === "admissions" && !d.university_id);
+  const visaDocs = docs.filter((d) => d.bucket === "visa" && !d.university_id);
+  const admSt = countSt(admDocs);
+  const visaSt = countSt(visaDocs);
+  const ov = countSt(docs);
+  const reqLabel = (l) => ({ required: "Compulsory", conditional: "Conditional", optional: "Optional", not_required: "Not needed" }[l || "required"] || l);
 
-  const filesCard = `<div class="card" style="margin-bottom:12px">
-    <div class="card-h">${ic("paperclip")}<h2>Files shared with chat</h2><span class="spacer"></span>${webDocsUrl ? `<button type="button" class="btn sm ghost" data-a="ext" data-url="${esc(webDocsUrl)}">${ic("upload", "sm")} Upload in Web Dashboard</button>` : ""}</div>
-    ${files.length ? files.map((f) => `<div class="item"><span class="ico" style="width:28px;height:28px">${ic("paperclip", "sm")}</span><div class="grow"><div class="t">${esc(f.filename)}</div><div class="s">${fmtSize(f.size_bytes)} · ID: ${esc(f.id)}</div></div>${pill(f.has_text ? "ok" : "info", f.has_text ? "Readable" : "Binary")}<button type="button" class="btn sm ghost" data-a="chat" data-t="${esc(`Read my uploaded file "${f.filename}" (file ID: ${f.id}) and give me specific feedback`)}">${ic("sparkles", "sm")} Review</button></div>`).join("") : `<div class="small muted">No uploaded files yet. Upload PDF/DOCX/TXT CVs or SOP drafts on the web dashboard to review them in chat.</div>`}
-  </div>`;
-
-  const scopeBar = `<div class="card" style="margin-bottom:12px">
-    <div class="row between" style="margin-bottom:8px">
-      <div class="row"><span class="pill brand">${ic("target", "sm")} Subject: ${esc(subj.label)}</span><span class="pill info">Standardized test: ${esc(subj.test_type || "GRE")}</span></div>
-      <button type="button" class="btn ghost sm" data-a="sync-uni-docs" ${S.busy ? "disabled" : ""}>${ic("refresh", "sm")} Sync school requirements</button>
-    </div>
-    <div class="chips">
-      <button type="button" class="chip ${S.docScope === "all" ? "on" : ""}" data-a="doc-scope" data-val="all">All (${docs.length})</button>
-      <button type="button" class="chip ${S.docScope === "core" ? "on" : ""}" data-a="doc-scope" data-val="core">Shared core (${docs.filter((d) => !d.university_id).length})</button>
-      ${unis.map((u) => {
-        const pending = docs.filter((d) => d.university_id === u.id && (d.requirement_level || "required") === "required" && d.status !== "ready" && d.status !== "submitted").length;
-        return `<button type="button" class="chip ${S.docScope === u.id ? "on" : ""}" data-a="doc-scope" data-val="${esc(u.id)}">${esc(u.name.split(" (")[0])}${pending ? ` · ${pending} req` : ""}</button>`;
-      }).join("")}
-    </div>
-  </div>`;
+  const bar = `<div class="doc-bar"><span class="pill brand">${ic("target", "sm")} ${esc(subj.label)} · ${esc(subj.test_type || "GRE")}</span><span class="small muted">${ov.done}/${ov.req} compulsory ready</span><span class="spacer"></span><button type="button" class="btn ghost sm" data-a="sync-uni-docs" ${S.busy ? "disabled" : ""}>${ic("refresh", "sm")} Sync schools</button>${webDocsUrl ? `<button type="button" class="btn sm" data-a="ext" data-url="${esc(webDocsUrl)}">${ic("upload", "sm")} Upload file</button>` : ""}</div>`;
+  const rail = `<aside class="doc-rail">
+    <div class="doc-rail-label">Core packets</div>
+    <button type="button" class="doc-nav ${S.docPane === "admissions" ? "on" : ""}" data-a="doc-pane" data-val="admissions"><span class="lbl">Admissions Core</span><span class="cnt">${admSt.done}/${admSt.req}</span></button>
+    <button type="button" class="doc-nav ${S.docPane === "visa" ? "on" : ""}" data-a="doc-pane" data-val="visa"><span class="lbl">F-1 Visa Packet</span><span class="cnt">${visaSt.done}/${visaSt.req}</span></button>
+    <button type="button" class="doc-nav ${S.docPane === "files" ? "on" : ""}" data-a="doc-pane" data-val="files"><span class="lbl">Uploaded Files</span><span class="cnt">${files.length}</span></button>
+    <button type="button" class="doc-nav ${S.docPane === "compare" ? "on" : ""}" data-a="doc-pane" data-val="compare"><span class="lbl">Compare Schools</span></button>
+    ${unis.length ? `<div class="doc-rail-sep"></div><div class="doc-rail-label">By university (${unis.length})</div>${unis.map((u) => { const st = countSt(docs.filter((d) => d.university_id === u.id)); return `<button type="button" class="doc-nav ${S.docPane === u.id ? "on" : ""}" data-a="doc-pane" data-val="${esc(u.id)}"><span class="lbl">${esc(u.name.split(" (")[0].replace("University of ", "U. "))}</span><span class="cnt ${st.done === st.req ? "done" : ""}">${st.done}/${st.req}</span></button>`; }).join("")}` : ""}
+  </aside>`;
 
   const renderRow = (d) => {
     const att = d.file_ref && fileById[d.file_ref];
-    return `<div class="item" style="align-items:flex-start;flex-wrap:wrap"><div class="grow" style="min-width:190px"><div class="t">${esc(d.title)}</div><div class="row" style="gap:4px;margin-top:3px">${reqPill(d.requirement_level)}${d.category && d.category !== "general" ? `<span class="pill">${esc(CAT_LABEL[d.category] || d.category)}</span>` : ""}${att ? `<span class="pill brand">${ic("paperclip", "sm")} ${esc(att.filename)}</span>` : ""}</div>${d.notes ? `<div class="s" style="margin-top:3px">${esc(d.notes)}</div>` : ""}</div><span class="seg">${DOC_SEG.map(([v, l]) => `<button type="button" class="${d.status === v ? "on " + v : ""}" data-a="doc-set" data-id="${esc(d.id)}" data-status="${v}">${l}</button>`).join("")}</span></div>`;
+    const req = d.requirement_level || "required";
+    const cat = d.category && d.category !== "general" ? (CAT_LABEL[d.category] || d.category) : "";
+    return `<div class="doc-row"><span class="doc-dot ${isDone(d) ? "is-ready" : esc(req)}"></span><div class="doc-row-body"><div class="doc-row-title"><span>${esc(d.title)}</span>${att ? `<span class="pill brand">${ic("paperclip", "sm")} ${esc(att.filename)}</span>` : ""}</div><div class="doc-row-sub">${esc(reqLabel(req))}${cat ? " · " + esc(cat) : ""}${d.notes ? " — " + esc(d.notes) : ""}</div></div><select class="status-sel ${esc(d.status)}" data-doc-status="${esc(d.id)}" aria-label="Status">${DOC_SEG.map(([v, l]) => `<option value="${v}" ${d.status === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>`;
   };
-  const grp = (b, title, icon) => {
-    const items = docs.filter((d) => d.bucket === b && !d.university_id);
-    const req = items.filter((d) => (d.requirement_level || "required") === "required");
-    const pc = req.length ? Math.round((100 * req.filter((x) => x.status === "ready" || x.status === "submitted").length) / req.length) : 0;
-    return `<div class="card"><div class="card-h">${ic(icon)}<h2>${title}</h2><span class="spacer"></span><span class="pill ${pc === 100 ? "ok" : "brand"}">${pc}% compulsory</span></div><div class="bar" style="margin-bottom:10px"><i style="width:${pc}%"></i></div>${items.map(renderRow).join("") || `<div class="empty">Empty</div>`}</div>`;
-  };
-  const targetUnis = S.docScope === "all" ? unis : S.docScope === "core" ? [] : unis.filter((u) => u.id === S.docScope);
-  const uniCards = targetUnis.map((u) => {
-    const items = docs.filter((d) => d.university_id === u.id);
-    const req = items.filter((d) => (d.requirement_level || "required") === "required");
-    const done = req.filter((d) => d.status === "ready" || d.status === "submitted").length;
-    return `<div class="card"><div class="card-h">${ic("landmark")}<h2>${esc(u.name)}</h2><span class="spacer"></span><span class="pill ${req.length && done === req.length ? "ok" : "warn"}">${done}/${req.length} compulsory</span></div>${items.map(renderRow).join("") || `<div class="small muted">Click "Sync school requirements" to generate.</div>`}</div>`;
-  }).join("");
 
-  return `${filesCard}${scopeBar}${S.docScope === "all" || S.docScope === "core" ? `<div class="grid g2">${grp("admissions", "Shared Admissions Packet", "file")}${grp("visa", "F-1 Visa Packet", "plane")}</div>` : ""}${uniCards ? `<div class="mt"><h2 style="font-size:13.5px;font-weight:800;margin-bottom:9px">University-specific requirements</h2><div class="grid g2">${uniCards}</div></div>` : ""}`;
+  let mainHtml = "";
+  if (S.docPane === "files") {
+    mainHtml = `<div class="doc-head"><div><h2>Files shared with chat</h2><div class="sub">Uploaded on web dashboard — readable directly inside chat</div></div>${webDocsUrl ? `<button type="button" class="btn sm ghost" data-a="ext" data-url="${esc(webDocsUrl)}">${ic("upload", "sm")} Upload in Web</button>` : ""}</div>
+      <div style="padding:12px 16px">${files.length ? files.map((f) => `<div class="item"><span class="ico" style="width:28px;height:28px">${ic("paperclip", "sm")}</span><div class="grow"><div class="t">${esc(f.filename)}</div><div class="s">${fmtSize(f.size_bytes)} · ${esc(f.id)}</div></div>${pill(f.has_text ? "ok" : "info", f.has_text ? "Readable" : "Binary")}<button type="button" class="btn sm ghost" data-a="chat" data-t="${esc(`Read my uploaded file "${f.filename}" (file ID: ${f.id}) and give me specific feedback`)}">${ic("sparkles", "sm")} Review</button></div>`).join("") : `<div class="empty">No uploaded files yet.</div>`}</div>`;
+  } else if (S.docPane === "compare") {
+    const cell = (d) => (d ? `<span title="${esc(d.notes || "")}">${reqPill(d.requirement_level)}</span>` : "—");
+    mainHtml = `<div class="doc-head"><div><h2>University-specific requirements</h2><div class="sub">Compare English, ${esc(subj.test_type || "GRE")}, financial &amp; subject rules across all schools</div></div></div>
+      <div class="cmp-wrap"><table class="cmp"><thead><tr><th>University</th><th>English</th><th>${esc(subj.test_type || "Test")}</th><th>Financial</th><th>Subject req</th></tr></thead><tbody>${unis.map((u) => { const ud = docs.filter((d) => d.university_id === u.id); return `<tr class="cmp-row" data-a="doc-pane" data-val="${esc(u.id)}"><td><b>${esc(u.name.split(" (")[0])}</b></td><td>${cell(ud.find((d) => d.category === "english"))}</td><td>${cell(ud.find((d) => d.category === "testing"))}</td><td>${cell(ud.find((d) => d.category === "financial"))}</td><td>${cell(ud.find((d) => d.category === "portfolio" || d.category === "academic"))}</td></tr>`; }).join("")}</tbody></table></div>`;
+  } else {
+    let title = "Admissions Core";
+    let items = admDocs;
+    if (S.docPane === "visa") { title = "F-1 Visa Packet"; items = visaDocs; }
+    else if (uniById[S.docPane]) { title = uniById[S.docPane].name; items = docs.filter((d) => d.university_id === S.docPane); }
+    const st = countSt(items);
+    mainHtml = `<div class="doc-head"><div><h2>${esc(title)}</h2><div class="sub">${st.done}/${st.req} compulsory ready</div></div><span class="pill brand">${st.req ? Math.round((100 * st.done) / st.req) + "% ready" : "Optional"}</span></div><div>${items.map(renderRow).join("") || `<div class="empty">No items yet.</div>`}</div>`;
+  }
+  return `${bar}<div class="doc-shell">${rail}<section class="doc-main">${mainHtml}</section></div>`;
 }
 
 function tasksView() {
@@ -790,8 +793,8 @@ document.addEventListener("click", async (ev) => {
     return;
   }
   if (a === "wiz-done") { S.wizard = null; S.view = d.v; render(); return; }
-  if (a === "doc-scope") { S.docScope = d.val; render(); return; }
-  if (a === "open-school-docs") { S.docScope = d.id; S.view = "docs"; render(); return; }
+  if (a === "doc-pane") { S.docPane = d.val; render(); return; }
+  if (a === "open-school-docs") { S.docPane = d.id; S.view = "docs"; render(); return; }
   if (a === "sync-uni-docs") return callTool("manage_applications", { sync_university_documents: true }, "School requirements synced");
   if (a === "doc-set") {
     const x = T().documents.find((t) => t.id === d.id);
@@ -855,6 +858,11 @@ document.addEventListener("change", (ev) => {
       S.wizard.data[f] = el.value;
       render();
     }
+    return;
+  }
+  if (el.dataset.docStatus) {
+    const x = T().documents.find((t) => t.id === el.dataset.docStatus);
+    if (x) callTool("manage_applications", { documents: [{ id: x.id, title: x.title, bucket: x.bucket, status: el.value, university_id: x.university_id, file_ref: x.file_ref || "", notes: x.notes || "", requirement_level: x.requirement_level || "required", category: x.category || "general" }] });
     return;
   }
   if (el.dataset.bindCheck && S.wizard) S.wizard.data[el.dataset.bindCheck] = el.checked;

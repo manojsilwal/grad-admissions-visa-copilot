@@ -203,7 +203,36 @@ const html = `<!DOCTYPE html>
     .toast { display: none; margin-bottom: 10px; padding: 8px 12px; border-radius: 10px; font-size: 12px; font-weight: 700; background: var(--brand-soft); color: var(--brand); border: 1px solid var(--border); }
     .toast.show { display: block; } .toast.ok { background: var(--ok-soft); color: var(--ok); } .toast.error { background: var(--bad-soft); color: var(--bad); }
     .warn-note { display: flex; align-items: center; gap: 7px; padding: 8px 11px; border-radius: 10px; background: var(--warn-soft); color: var(--warn); font-size: 11.5px; font-weight: 600; margin-bottom: 10px; }
-    @media (max-width: 680px) { .hero { grid-template-columns: 1fr; } .ring { margin: 0 auto; } .split { grid-template-columns: 1fr; } }
+    .doc-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+    .doc-shell { display: grid; grid-template-columns: 205px minmax(0, 1fr); gap: 12px; align-items: start; }
+    .doc-rail { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 10px 8px; box-shadow: var(--shadow); }
+    .doc-rail-label { font-size: 9.5px; font-weight: 800; letter-spacing: .07em; color: var(--muted); text-transform: uppercase; padding: 5px 8px 4px; }
+    .doc-rail-sep { height: 1px; background: var(--border); margin: 8px 6px; }
+    .doc-nav { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; background: transparent; color: var(--muted); border-radius: 8px; padding: 6px 8px; font-size: 11.5px; font-weight: 600; text-align: left; }
+    .doc-nav:hover { background: var(--surface2); color: var(--text); }
+    .doc-nav.on { background: var(--brand-soft); color: var(--text); box-shadow: inset 3px 0 0 var(--brand); }
+    .doc-nav .lbl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .doc-nav .cnt { font-size: 10px; font-weight: 700; color: var(--muted); }
+    .doc-nav .cnt.done { color: var(--ok); }
+    .doc-main { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; min-width: 0; }
+    .doc-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 14px 16px 11px; border-bottom: 1px solid var(--border); }
+    .doc-row { display: flex; align-items: center; gap: 11px; padding: 11px 16px; border-bottom: 1px solid var(--border); }
+    .doc-row:last-child { border-bottom: 0; }
+    .doc-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--muted); }
+    .doc-dot.required { background: var(--bad); } .doc-dot.conditional { background: var(--warn); } .doc-dot.optional { background: var(--info); } .doc-dot.is-ready { background: var(--ok); }
+    .doc-row-body { flex: 1; min-width: 0; }
+    .doc-row-title { font-weight: 700; font-size: 12.5px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .doc-row-sub { color: var(--muted); font-size: 11px; margin-top: 2px; }
+    select.status-sel { width: auto; min-width: 92px; border-radius: 99px; padding: 4px 10px; font-size: 11px; font-weight: 700; border: 1px solid var(--border); background: var(--surface2); color: var(--text); }
+    select.status-sel.missing { background: var(--bad-soft); color: var(--bad); border-color: transparent; }
+    select.status-sel.in_progress { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+    select.status-sel.ready, select.status-sel.submitted { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
+    .cmp-wrap { overflow-x: auto; }
+    table.cmp { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+    table.cmp th { text-align: left; padding: 9px 11px; font-size: 10px; font-weight: 800; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--border); }
+    table.cmp td { padding: 9px 11px; border-bottom: 1px solid var(--border); }
+    table.cmp tr.cmp-row { cursor: pointer; } table.cmp tr.cmp-row:hover { background: var(--surface2); }
+    @media (max-width: 680px) { .hero { grid-template-columns: 1fr; } .ring { margin: 0 auto; } .split { grid-template-columns: 1fr; } .doc-shell { grid-template-columns: 1fr; } .doc-rail { display: flex; overflow-x: auto; gap: 4px; } .doc-rail-label, .doc-rail-sep { display: none; } .doc-nav { width: auto; flex: none; } }
   </style>
 </head>
 <body>

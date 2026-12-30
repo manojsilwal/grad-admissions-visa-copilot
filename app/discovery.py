@@ -8,7 +8,7 @@ from typing import Any
 
 import httpx
 
-USER_AGENT = "grad-visa-mcp/0.7.2"
+USER_AGENT = "grad-visa-mcp/0.7.3"
 HTTP_TIMEOUT_SECONDS = 8.0
 
 OPENALEX_INSTITUTIONS_URL = "https://api.openalex.org/institutions"
