@@ -239,6 +239,73 @@
     table.cmp tr.cmp-row { cursor: pointer; }
     table.cmp tr.cmp-row:hover { background: var(--surface2); }
     .doc-drawer { margin-bottom: 14px; }
+    /* ---------- Schools Pipeline (Stitch Redesign) ---------- */
+    .sch-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; align-items: stretch; }
+    .sch-kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; box-shadow: var(--shadow); }
+    .sch-kpi.alert { border-color: rgba(217,119,6,.45); background: linear-gradient(135deg, var(--surface), rgba(217,119,6,.06)); }
+    .sch-kpi .k { font-size: 12px; font-weight: 600; color: var(--muted); }
+    .sch-kpi .v { font-size: 26px; font-weight: 800; line-height: 1.1; letter-spacing: -.02em; display: flex; align-items: center; gap: 8px; margin-top: 4px; flex-wrap: wrap; }
+    .sch-kpi .ib { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: var(--surface2); color: var(--muted); flex: none; }
+    .sch-kpi.brand .ib { background: var(--brand-soft); color: var(--brand); }
+    .sch-kpi.alert .ib { background: var(--warn-soft); color: var(--warn); }
+    .sch-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+    .sch-seg { display: inline-flex; background: var(--surface); border: 1px solid var(--border); border-radius: 11px; padding: 3px; gap: 1px; overflow-x: auto; max-width: 100%; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+    .sch-seg::-webkit-scrollbar { display: none; }
+    .sch-seg button { border: 0; background: transparent; color: var(--muted); border-radius: 8px; padding: 5px 9px; font-size: 11.5px; font-weight: 700; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; flex: none; }
+    .sch-seg button .n { font-size: 10.5px; opacity: .7; font-weight: 600; }
+    .sch-seg button:hover { color: var(--text); background: var(--surface2); }
+    .sch-seg button.on { background: var(--surface2); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+    .sch-search { position: relative; flex: 1; min-width: 145px; max-width: 240px; }
+    .sch-search .ic { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+    .sch-search input { padding: 6px 10px 6px 32px; border-radius: 11px; background: var(--surface); border: 1px solid var(--border); font-size: 12px; }
+    .sch-search input:focus { border-color: var(--brand); }
+    .sch-add-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; margin-bottom: 14px; box-shadow: var(--shadow); }
+    .sch-add-grid { display: grid; grid-template-columns: minmax(170px, 1.3fr) minmax(170px, 1.2fr) minmax(135px, .8fr) minmax(135px, .8fr) auto; gap: 10px; align-items: end; }
+    .sch-tbl-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow); overflow: hidden; }
+    .sch-tbl-wrap { overflow-x: auto; }
+    table.sch-tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+    table.sch-tbl th { text-align: left; padding: 11px 16px; font-size: 10.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--border); white-space: nowrap; }
+    table.sch-tbl th.r, table.sch-tbl td.r { text-align: right; }
+    table.sch-tbl td { padding: 15px 16px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    table.sch-tbl tr:last-child td { border-bottom: 0; }
+    table.sch-tbl tbody tr:hover { background: rgba(91,91,240,.035); }
+    .sch-name { font-weight: 800; font-size: 14px; letter-spacing: -.01em; color: var(--text); }
+    .sch-prog { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+    .sch-fund { font-size: 11.5px; color: var(--muted); margin-top: 3px; opacity: .88; }
+    .sch-stage { display: inline-grid; gap: 6px; min-width: 108px; }
+    .sch-bars { display: inline-flex; gap: 4px; align-items: center; }
+    .sch-bars button { border: 0; padding: 0; width: 18px; height: 5px; border-radius: 99px; background: var(--surface2); cursor: pointer; transition: background .12s; }
+    .sch-bars button.done { background: var(--brand); opacity: .55; }
+    .sch-bars button.now { background: var(--brand); }
+    .sch-bars button:hover { opacity: 1; background: var(--brand2); }
+    .sch-dl-top { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+    .sch-dl-sub { font-size: 11.5px; color: var(--muted); margin-top: 3px; white-space: nowrap; }
+    .sch-doc-btn { background: transparent; border: 0; padding: 0; text-align: left; display: inline-grid; gap: 6px; min-width: 132px; cursor: pointer; }
+    .sch-doc-btn:hover .sch-doc-pill { border-color: var(--brand); }
+    .sch-doc-pill { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 99px; border: 1px solid transparent; width: fit-content; }
+    .sch-doc-pill.ok { background: var(--ok-soft); color: var(--ok); }
+    .sch-doc-pill.warn { background: var(--warn-soft); color: var(--warn); }
+    .sch-doc-pill.info { background: var(--brand-soft); color: var(--brand); }
+    .sch-doc-track { width: 128px; height: 5px; border-radius: 99px; background: var(--surface2); overflow: hidden; }
+    .sch-doc-track > i { display: block; height: 100%; border-radius: 99px; background: var(--brand); }
+    .sch-doc-track > i.ok { background: var(--ok); }
+    .sch-doc-track > i.warn { background: var(--warn); }
+    .sch-act { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; }
+    .sch-ext { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; color: var(--muted); border: 1px solid transparent; text-decoration: none; }
+    .sch-ext:hover { background: var(--surface2); color: var(--brand); border-color: var(--border); }
+    .sch-move { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+    .sch-move:hover { border-color: var(--brand); color: var(--brand); background: var(--brand-soft); }
+    @media (max-width: 960px) {
+      .sch-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .sch-add-grid { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 600px) {
+      .sch-kpis { grid-template-columns: 1fr 1fr; gap: 8px; }
+      .sch-kpi { padding: 11px 12px; }
+      .sch-kpi .v { font-size: 21px; }
+      .sch-add-grid { grid-template-columns: 1fr; }
+      .sch-search { max-width: none; }
+    }
     @media (max-width: 900px) {
       .doc-shell { grid-template-columns: 1fr; }
       .doc-rail { display: flex; gap: 6px; overflow-x: auto; padding: 8px; align-items: center; -webkit-overflow-scrolling: touch; }
@@ -382,6 +449,8 @@ const ICONS = {
   back: '<line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>',
   play: '<polygon points="5 3 19 12 5 21 5 3"/>', search: '<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
   award: '<circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/>',
+  grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>',
+  list: '<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>',
 };
 const ic = (n, c = '') => `<svg class="ic ${c}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`;
 
@@ -483,6 +552,7 @@ const S = {
   authed: null, me: null, ws: null, sync: null, seasons: null, view: 'home', wizard: null, wizardDismissed: false,
   disc: { query: '', major: '', season: '', state: '', uni: '', topic: '', unis: null, profs: null, srcU: '', srcP: '', noteP: '', busyU: false, busyP: false, init: false },
   draftId: null, question: null, cat: 'program_fit', score: 4, taskFilter: 'all', timer: null, stale: false, pulledAt: 0, uploading: false, docPane: 'admissions', docStatusFilter: 'all', uploadDrawerOpen: false, addDocOpen: false, attachDocId: '', syncingDocs: false,
+  schoolPhase: 'all', schoolSearch: '', schoolView: 'table', addSchoolOpen: false,
   simOpen: false, simBusy: false, simResult: null, sim: null,
   theme: localStorage.getItem('gv_theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
 };
@@ -1004,21 +1074,128 @@ function discoverView() {
 }
 
 function schoolsView() {
-  const u = T().universities; const intern = level() === 'internship';
+  const all = T().universities;
+  const intern = level() === 'internship';
   const allDocs = T().documents;
-  const cards = u.map(s => { const i = PHASES.indexOf(s.phase), next = PHASES[i + 1], d = daysUntil(s.priority_deadline);
+  const term = P()?.target_term || '';
+  const noun = intern ? 'Hosts & Sponsors' : 'Schools';
+  const nounOne = intern ? 'host' : 'school';
+
+  const countByPhase = {};
+  for (const ph of PHASES) countByPhase[ph] = 0;
+  let urgentCount = 0;
+  for (const s of all) {
+    countByPhase[s.phase] = (countByPhase[s.phase] || 0) + 1;
+    const d = daysUntil(s.priority_deadline);
+    if (s.status === 'priority_cutoff_alert' || (s.priority_deadline && d !== null && d >= 0 && d <= 21)) urgentCount++;
+  }
+
+  const q = (S.schoolSearch || '').trim().toLowerCase();
+  const filtered = all.filter(s => {
+    if (S.schoolPhase !== 'all' && s.phase !== S.schoolPhase) return false;
+    if (!q) return true;
+    return `${s.name || ''} ${s.program || ''} ${s.term || ''} ${s.funding_signal || ''}`.toLowerCase().includes(q);
+  });
+
+  const stageTone = ph => ph === 'decision' ? 'ok' : ph === 'visa' ? 'info' : ph === 'replies' ? 'warn' : 'brand';
+  const docMetrics = s => {
     const uDocs = allDocs.filter(x => x.university_id === s.id);
     const reqDocs = uDocs.filter(x => (x.requirement_level || 'required') === 'required');
     const reqDone = reqDocs.filter(x => x.status === 'ready' || x.status === 'submitted').length;
-    return `<div class="card school"><div class="row between"><div class="nm">${esc(s.name)}</div>${d !== null && d >= 0 && d <= 30 ? pill('high', d + ' days') : ''}</div><div class="small muted">${esc(s.program)} · ${esc(s.term)}</div>
-    <div class="steps">${PHASES.map((ph, k) => `<div class="st ${k < i ? 'done' : k === i ? 'now' : ''}"><i></i>${PHASE_LABEL[ph]}</div>`).join('')}</div>
-    <div class="row">${s.priority_deadline ? `<span class="pill info">Priority ${esc(s.priority_deadline)}</span>` : ''}${s.final_deadline ? `<span class="pill">Final ${esc(s.final_deadline)}</span>` : ''}${s.priority_deadline && d !== null && d < 0 ? pill('warn', 'Priority passed') : (s.status === 'priority_cutoff_alert' || (s.priority_deadline && d !== null && d <= 21)) ? pill('warn', 'Priority cutoff') : ''}</div>
-    ${uDocs.length ? `<div class="row"><button type="button" class="chip" style="padding:4px 10px;font-size:11.5px" data-a="open-school-docs" data-id="${esc(s.id)}">${ic('file', 'sm')} ${reqDone}/${reqDocs.length} compulsory docs · ${uDocs.length} total</button></div>` : ''}
-    ${s.funding_signal ? `<div class="small muted">${esc(s.funding_signal)}</div>` : ''}
-    <div class="row between" style="margin-top:auto">${safeUrl(s.portal_url) ? `<a class="small" style="color:var(--brand);font-weight:700;text-decoration:none" href="${esc(safeUrl(s.portal_url))}" target="_blank" rel="noopener noreferrer">Website ${ic('ext', 'sm')}</a>` : '<span></span>'}${next ? `<button class="btn sm ghost" data-a="uni-advance" data-id="${esc(s.id)}" data-phase="${next}">Move to ${PHASE_LABEL[next]} ${ic('arrow', 'sm')}</button>` : pill('ok', 'Final stage')}</div></div>`; }).join('');
-  return `${u.length ? `<div class="schools">${cards}</div>` : `<div class="card"><div class="empty">${ic('landmark')}${intern ? 'No hosts or sponsors yet.' : 'No schools yet.'}<br><br><button class="btn" data-a="nav" data-v="discover">${intern ? 'Find hosts & sponsors' : 'Discover schools'}</button></div></div>`}
-  <details class="add"><summary>${ic('plus', 'sm')} ${intern ? 'Add a host or sponsor manually' : 'Add a school manually'}</summary><form data-form="add-school"><div class="fgrid"><label class="f">${intern ? 'Host / sponsor name' : 'Name'}<input name="name" required /></label><label class="f">${intern ? 'Internship track' : 'Program'}<input name="program" value="${esc(profileTarget(P()))}" required /></label>
-  <label class="f">Priority deadline<input name="priority_deadline" type="date" /></label><label class="f">Final deadline<input name="final_deadline" type="date" /></label></div><div><button class="btn">${intern ? 'Save host' : 'Save school'}</button></div></form></details>`;
+    const pct = reqDocs.length ? Math.round((reqDone / reqDocs.length) * 100) : (uDocs.length ? 100 : 0);
+    const tone = reqDocs.length && reqDone >= reqDocs.length ? 'ok' : (reqDone === 0 && reqDocs.length > 0 ? 'warn' : 'info');
+    return { total: uDocs.length, req: reqDocs.length, done: reqDone, pct, tone };
+  };
+
+  const kpis = `<div class="sch-kpis">
+    <div class="sch-kpi brand"><div><div class="k">Total ${noun}</div><div class="v">${all.length}</div></div><span class="ib">${ic(intern ? 'brief' : 'cap')}</span></div>
+    <div class="sch-kpi"><div><div class="k">In Prep</div><div class="v">${countByPhase.prep || 0}</div></div><span class="ib">${ic('file')}</span></div>
+    <div class="sch-kpi"><div><div class="k">Outreach</div><div class="v">${(countByPhase.outreach || 0) + (countByPhase.replies || 0)}</div></div><span class="ib">${ic('mail')}</span></div>
+    <div class="sch-kpi ${urgentCount ? 'alert' : ''}"><div><div class="k">Cutoffs Soon</div><div class="v">${urgentCount}${urgentCount ? `<span class="pill warn" style="font-size:10px">&lt; 21d</span>` : ''}</div></div><span class="ib">${ic('clock')}</span></div>
+  </div>`;
+
+  const tabs = [['all', 'All', all.length], ...PHASES.map(ph => [ph, PHASE_LABEL[ph], countByPhase[ph] || 0])];
+  const toolbar = `<div class="sch-bar">
+    <div class="sch-seg" role="tablist" aria-label="Filter by stage">${tabs.map(([id, lbl, cnt]) => `<button type="button" class="${S.schoolPhase === id ? 'on' : ''}" data-a="sch-phase" data-val="${id}">${lbl} <span class="n">${cnt}</span></button>`).join('')}</div>
+    <div class="sch-search">${ic('search', 'sm')}<input data-school-search value="${esc(S.schoolSearch)}" placeholder="Filter ${intern ? 'hosts' : 'schools'}…" aria-label="Filter ${noun}" /></div>
+    <span class="spacer"></span>
+    <div class="sch-seg" role="group" aria-label="View mode">
+      <button type="button" class="${S.schoolView === 'table' ? 'on' : ''}" data-a="sch-view" data-val="table">${ic('list', 'sm')} Table</button>
+      <button type="button" class="${S.schoolView === 'cards' ? 'on' : ''}" data-a="sch-view" data-val="cards">${ic('grid', 'sm')} Cards</button>
+    </div>
+    <button type="button" class="btn ghost sm" data-a="nav" data-v="discover">${ic('compass', 'sm')} Discover</button>
+    <button type="button" class="btn sm" data-a="toggle-add-school">${ic('plus', 'sm')} Add ${nounOne}</button>
+  </div>`;
+
+  const addDrawer = S.addSchoolOpen ? `<div class="sch-add-card"><form data-form="add-school"><div class="sch-add-grid">
+    <label class="f">${intern ? 'Host / sponsor name' : 'University name'}<input name="name" placeholder="${intern ? 'e.g. Marriott International' : 'e.g. Cornell University'}" required /></label>
+    <label class="f">${intern ? 'Internship track' : 'Program'}<input name="program" value="${esc(profileTarget(P()))}" placeholder="${intern ? 'e.g. Hospitality J-1' : 'e.g. MS Computer Science'}" required /></label>
+    <label class="f">Priority deadline<input name="priority_deadline" type="date" /></label>
+    <label class="f">Final deadline<input name="final_deadline" type="date" /></label>
+    <div class="row" style="gap:6px;flex-wrap:nowrap"><button class="btn sm">Save ${nounOne}</button><button type="button" class="btn ghost sm" data-a="close-add-school">Cancel</button></div>
+  </div></form></div>` : '';
+
+  const deadlineCell = s => {
+    const d = daysUntil(s.priority_deadline);
+    let badge = '';
+    if (s.priority_deadline && d !== null) {
+      if (d < 0) badge = pill('warn', 'Passed');
+      else if (d <= 21) badge = pill('warn', `${d}d left`);
+      else badge = `<span class="pill">${d}d left</span>`;
+    } else if (s.status === 'priority_cutoff_alert') {
+      badge = pill('warn', 'Cutoff alert');
+    }
+    return `<div class="sch-dl-top"><span>${s.priority_deadline ? esc(s.priority_deadline) : 'No priority'}</span>${badge}</div>
+      <div class="sch-dl-sub">${s.final_deadline ? `Final: ${esc(s.final_deadline)}` : 'Final date TBD'}</div>`;
+  };
+
+  const docCell = s => {
+    const m = docMetrics(s);
+    if (!m.total) return `<span class="small muted">No checklist yet</span>`;
+    return `<button type="button" class="sch-doc-btn" data-a="open-school-docs" data-id="${esc(s.id)}" title="Open checklist in Documents">
+      <span class="sch-doc-pill ${m.tone}">${m.done}/${m.req} compulsory</span>
+      <span class="sch-doc-track"><i class="${m.tone}" style="width:${m.pct}%"></i></span>
+    </button>`;
+  };
+
+  const stageCell = s => {
+    const idx = PHASES.indexOf(s.phase);
+    return `<div class="sch-stage">
+      <span class="pill ${stageTone(s.phase)}" style="width:fit-content">${PHASE_LABEL[s.phase] || esc(s.phase)}</span>
+      <div class="sch-bars" role="group" aria-label="Change stage">${PHASES.map((ph, k) => `<button type="button" class="${k < idx ? 'done' : k === idx ? 'now' : ''}" data-a="uni-advance" data-id="${esc(s.id)}" data-phase="${ph}" title="Set stage: ${PHASE_LABEL[ph]}" aria-label="Set stage: ${PHASE_LABEL[ph]}"></button>`).join('')}</div>
+    </div>`;
+  };
+
+  const body = !all.length
+    ? `<div class="sch-tbl-card"><div class="empty">${ic(intern ? 'brief' : 'landmark')}No ${noun.toLowerCase()} yet.<br><br><button type="button" class="btn sm" data-a="nav" data-v="discover">${ic('compass', 'sm')} ${intern ? 'Find hosts & sponsors' : 'Discover schools'}</button></div></div>`
+    : !filtered.length
+      ? `<div class="sch-tbl-card"><div class="empty">${ic('search')}No ${noun.toLowerCase()} match this filter.<br><br><button type="button" class="btn ghost sm" data-a="sch-clear">Clear filters</button></div></div>`
+      : S.schoolView === 'cards'
+        ? `<div class="schools">${filtered.map(s => {
+            const idx = PHASES.indexOf(s.phase), next = PHASES[idx + 1], m = docMetrics(s);
+            return `<div class="card school"><div class="row between"><div class="nm">${esc(s.name)}</div><span class="pill ${stageTone(s.phase)}">${PHASE_LABEL[s.phase] || esc(s.phase)}</span></div>
+              <div class="small muted">${esc(s.program)}${s.term ? ' · ' + esc(s.term) : ''}</div>
+              <div class="steps">${PHASES.map((ph, k) => `<div class="st ${k < idx ? 'done' : k === idx ? 'now' : ''}"><i></i>${PHASE_LABEL[ph]}</div>`).join('')}</div>
+              ${deadlineCell(s)}
+              ${s.funding_signal ? `<div class="sch-fund">${esc(s.funding_signal)}</div>` : ''}
+              ${m.total ? `<div class="row">${docCell(s)}</div>` : ''}
+              <div class="row between" style="margin-top:auto">${safeUrl(s.portal_url) ? `<a class="small" style="color:var(--brand);font-weight:700;text-decoration:none" href="${esc(safeUrl(s.portal_url))}" target="_blank" rel="noopener noreferrer">Website ${ic('ext', 'sm')}</a>` : '<span></span>'}${next ? `<button type="button" class="btn sm sch-move" data-a="uni-advance" data-id="${esc(s.id)}" data-phase="${next}">Move to ${PHASE_LABEL[next]} ${ic('arrow', 'sm')}</button>` : pill('ok', 'Final stage')}</div></div>`;
+          }).join('')}</div>`
+        : `<div class="sch-tbl-card"><div class="sch-tbl-wrap"><table class="sch-tbl">
+            <thead><tr><th>${intern ? 'Host / Sponsor &amp; Track' : 'School &amp; Program'}</th><th>Stage</th><th>Deadlines</th><th>Documents</th><th class="r">Actions</th></tr></thead>
+            <tbody>${filtered.map(s => {
+              const idx = PHASES.indexOf(s.phase), next = PHASES[idx + 1];
+              return `<tr>
+                <td><div class="sch-name">${esc(s.name)}</div><div class="sch-prog">${esc(s.program)}${s.term ? ' · ' + esc(s.term) : ''}</div>${s.funding_signal ? `<div class="sch-fund">${esc(s.funding_signal)}</div>` : ''}</td>
+                <td>${stageCell(s)}</td>
+                <td>${deadlineCell(s)}</td>
+                <td>${docCell(s)}</td>
+                <td class="r"><div class="sch-act">${safeUrl(s.portal_url) ? `<a class="sch-ext" href="${esc(safeUrl(s.portal_url))}" target="_blank" rel="noopener noreferrer" title="Open website" aria-label="Open ${esc(s.name)} website">${ic('ext', 'sm')}</a>` : ''}${next ? `<button type="button" class="btn sm sch-move" data-a="uni-advance" data-id="${esc(s.id)}" data-phase="${next}">Move to ${PHASE_LABEL[next]} ${ic('arrow', 'sm')}</button>` : pill('ok', 'Final stage')}</div></td>
+              </tr>`;
+            }).join('')}</tbody>
+          </table></div></div>`;
+
+  return `${term ? `<div class="small muted" style="margin:-6px 0 12px;font-weight:600">${all.length} tracked · ${esc(term)}</div>` : ''}${kpis}${toolbar}${addDrawer}${body}`;
 }
 
 function emailsView() {
@@ -1428,6 +1605,11 @@ document.addEventListener('click', async ev => {
     case 'doc-attach': S.attachDocId = d.id; S.uploadDrawerOpen = true; render(); break;
     case 'toggle-add-doc': S.addDocOpen = !S.addDocOpen; render(); break;
     case 'close-add-doc': S.addDocOpen = false; render(); break;
+    case 'sch-phase': S.schoolPhase = d.val; render(); break;
+    case 'sch-view': S.schoolView = d.val; render(); break;
+    case 'sch-clear': S.schoolPhase = 'all'; S.schoolSearch = ''; render(); break;
+    case 'toggle-add-school': S.addSchoolOpen = !S.addSchoolOpen; render(); break;
+    case 'close-add-school': S.addSchoolOpen = false; render(); break;
     case 'open-school-docs': S.docPane = d.id; S.docStatusFilter = 'all'; S.view = 'docs'; setViewHash('docs'); render(); window.scrollTo(0, 0); break;
     case 'sync-uni-docs': { S.syncingDocs = true; render(); try { const res = await api('/api/documents/sync-requirements', { method: 'POST' }); await pull({ silent: true, force: true }); const n = res?.sync_result?.documents_created || 0; toast(n ? `Added ${n} school-specific requirement(s)` : 'All school requirements are already up to date'); } catch (e) { toast(e.message, 'err'); } finally { S.syncingDocs = false; render(); } break; }
     case 'uni-advance': { const s = T().universities.find(t => t.id === d.id); if (!s) break; await act('manage_applications', { universities: [{ id: s.id, name: s.name, program: s.program, term: s.term, phase: d.phase, status: s.status, priority_deadline: s.priority_deadline, final_deadline: s.final_deadline, funding_signal: s.funding_signal, portal_url: s.portal_url, notes: s.notes || '' }] }, `Moved to ${PHASE_LABEL[d.phase]}`); break; }
@@ -1459,6 +1641,13 @@ document.addEventListener('input', ev => {
   const el = ev.target;
   if (el.dataset.bind && S.wizard) S.wizard.data[el.dataset.bind] = el.value;
   if (el.dataset.sim) { ensureSim()[el.dataset.sim] = el.value; }
+  if (el.dataset.schoolSearch !== undefined) {
+    const pos = el.selectionStart;
+    S.schoolSearch = el.value;
+    render();
+    const inp = $('[data-school-search]');
+    if (inp) { inp.focus(); try { inp.setSelectionRange(pos, pos); } catch {} }
+  }
 });
 document.addEventListener('change', ev => {
   const el = ev.target;
@@ -1518,7 +1707,7 @@ document.addEventListener('submit', async ev => {
   if (k === 'scan-profs') { Object.assign(S.disc, { uni: v.uni, topic: v.topic, noteP: '', busyP: true }); render();
     try { const o = await api('/api/discover', { method: 'POST', body: { mode: 'professors', application_level: 'graduate', university_for_professors: v.uni, major_or_topic: v.topic, limit: 6 } }); S.disc.profs = o.professors_found || []; S.disc.srcP = o.sources?.professors || ''; S.disc.noteP = o.sources?.professors_note || ''; } catch (e) { toast(e.message, 'err'); S.disc.profs = []; S.disc.srcP = 'fallback'; }
     S.disc.busyP = false; render(); }
-  if (k === 'add-school') await act('manage_applications', { universities: [{ name: v.name, program: v.program, term: P()?.target_term || 'Fall 2027', phase: 'prep', priority_deadline: v.priority_deadline || null, final_deadline: v.final_deadline || null, generate_requirements: true }] }, 'School added with tailored requirements');
+  if (k === 'add-school') { await act('manage_applications', { universities: [{ name: v.name, program: v.program, term: P()?.target_term || 'Fall 2027', phase: 'prep', priority_deadline: v.priority_deadline || null, final_deadline: v.final_deadline || null, generate_requirements: true }] }, 'School added with tailored requirements'); S.addSchoolOpen = false; render(); }
   if (k === 'add-doc') { await act('manage_applications', { documents: [{ title: v.title, bucket: v.bucket, status: 'missing', university_id: v.university_id || null, requirement_level: v.requirement_level || 'required', category: v.category || 'general' }] }, 'Document added'); S.addDocOpen = false; render(); }
   if (k === 'add-task') await act('manage_applications', { tasks: [{ title: v.title, due_date: v.due_date || null, priority: v.priority, status: 'open', phase: 'prep' }] }, 'Task added');
   if (k === 'new-draft') { const o = await act('manage_communications', { create_drafts: [{ recipient_name: v.recipient_name, recipient_role: 'professor', subject: v.subject, body: v.body }] }, 'Draft created'); if (o?.created_drafts?.[0]) { S.draftId = o.created_drafts[0].id; render(); } }

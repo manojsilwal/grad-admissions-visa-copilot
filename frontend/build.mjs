@@ -246,6 +246,18 @@ const html = `<!DOCTYPE html>
     .fin-tile .k { font-size: 9.5px; font-weight: 700; text-transform: uppercase; color: var(--muted); }
     .fin-tile .v { font-size: 14px; font-weight: 800; margin-top: 1px; }
     .fin-tile .v.ok { color: var(--ok); } .fin-tile .v.bad { color: var(--bad); }
+    .sch-seg { display: inline-flex; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 2px; gap: 2px; overflow-x: auto; max-width: 100%; }
+    .sch-seg button { border: 0; background: transparent; color: var(--muted); border-radius: 7px; padding: 5px 9px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+    .sch-seg button.on { background: var(--brand-soft); color: var(--brand); }
+    .sch-tbl-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; box-shadow: var(--shadow); }
+    .sch-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+    .sch-row:last-child { border-bottom: 0; }
+    .sch-doc-track { width: 92px; height: 5px; border-radius: 99px; background: var(--surface2); overflow: hidden; }
+    .sch-doc-track > i { display: block; height: 100%; border-radius: 99px; background: var(--brand); }
+    .sch-doc-track > i.ok { background: var(--ok); } .sch-doc-track > i.warn { background: var(--warn); }
+    .sch-bars { display: inline-flex; gap: 3px; }
+    .sch-bars button { border: 0; padding: 0; width: 14px; height: 4px; border-radius: 99px; background: var(--surface2); cursor: pointer; }
+    .sch-bars button.done { background: var(--brand); opacity: .55; } .sch-bars button.now { background: var(--brand); }
     @media (max-width: 680px) { .hero { grid-template-columns: 1fr; } .ring { margin: 0 auto; } .split { grid-template-columns: 1fr; } .doc-shell { grid-template-columns: 1fr; } .doc-rail { display: flex; overflow-x: auto; gap: 4px; } .doc-rail-label, .doc-rail-sep { display: none; } .doc-nav { width: auto; flex: none; } }
   </style>
 </head>

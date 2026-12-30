@@ -195,6 +195,8 @@ const S = {
   canCallTools: true,
   canSendMessage: false,
   canOpenLinks: false,
+  schoolPhase: "all",
+  addSchoolOpen: false,
   disc: {
     today: "",
     recommended_next_term: "",
@@ -712,21 +714,38 @@ function discoverView() {
 
 function schoolsView() {
   const unis = T().universities;
+  const intern = level() === "internship";
   const allDocs = T().documents;
-  const cards = unis.map((s) => {
+  const noun = intern ? "Hosts & Sponsors" : "Schools";
+  const nounOne = intern ? "host" : "school";
+  const counts = {};
+  for (const ph of PHASES) counts[ph] = 0;
+  for (const s of unis) counts[s.phase] = (counts[s.phase] || 0) + 1;
+  const filtered = S.schoolPhase === "all" ? unis : unis.filter((s) => s.phase === S.schoolPhase);
+  const stageTone = (ph) => (ph === "decision" ? "ok" : ph === "visa" ? "info" : ph === "replies" ? "warn" : "brand");
+  const tabs = [["all", "All", unis.length], ...PHASES.map((ph) => [ph, PHASE_LABEL[ph], counts[ph] || 0])];
+  const bar = `<div class="row between" style="margin-bottom:10px;gap:8px">
+    <div class="sch-seg">${tabs.map(([id, lbl, cnt]) => `<button type="button" class="${S.schoolPhase === id ? "on" : ""}" data-a="sch-phase" data-val="${id}">${lbl} ${cnt}</button>`).join("")}</div>
+    <button type="button" class="btn sm" data-a="toggle-add-school">${ic("plus", "sm")} Add ${nounOne}</button>
+  </div>`;
+  const addBox = S.addSchoolOpen ? `<div class="card" style="margin-bottom:10px"><form data-form="add-school"><div class="fgrid"><label class="f">Name<input name="name" required /></label><label class="f">${intern ? "Track" : "Program"}<input name="program" value="${esc(profileTarget(P()))}" required /></label><label class="f">Priority<input name="priority_deadline" type="date" /></label><label class="f">Final<input name="final_deadline" type="date" /></label></div><div class="row mt"><button type="submit" class="btn sm">Save ${nounOne}</button><button type="button" class="btn ghost sm" data-a="close-add-school">Cancel</button></div></form></div>` : "";
+  const rows = filtered.map((s) => {
     const idx = PHASES.indexOf(s.phase);
     const next = PHASES[idx + 1];
     const uDocs = allDocs.filter((x) => x.university_id === s.id);
     const reqDocs = uDocs.filter((x) => (x.requirement_level || "required") === "required");
     const reqDone = reqDocs.filter((x) => x.status === "ready" || x.status === "submitted").length;
-    return `<div class="card school"><div class="row between"><div class="nm">${esc(s.name)}</div></div><div class="small muted">${esc(s.program)} · ${esc(s.term)}</div>
-      <div class="steps">${PHASES.map((ph, k) => `<div class="st ${k < idx ? "done" : k === idx ? "now" : ""}"><i></i>${PHASE_LABEL[ph]}</div>`).join("")}</div>
-      <div class="row">${s.priority_deadline ? `<span class="pill info">Priority ${esc(s.priority_deadline)}</span>` : ""}${s.final_deadline ? `<span class="pill">Final ${esc(s.final_deadline)}</span>` : ""}</div>
-      ${uDocs.length ? `<div class="row"><button type="button" class="chip" data-a="open-school-docs" data-id="${esc(s.id)}">${ic("file", "sm")} ${reqDone}/${reqDocs.length} compulsory docs · ${uDocs.length} total</button></div>` : ""}
-      <div class="row between" style="margin-top:auto">${safeUrl(s.portal_url) ? `<button type="button" class="btn ghost sm" data-a="ext" data-url="${esc(safeUrl(s.portal_url))}">Portal ${ic("ext", "sm")}</button>` : "<span></span>"}${next ? `<button type="button" class="btn sm ghost" data-a="uni-advance" data-id="${esc(s.id)}" data-phase="${next}">Move to ${PHASE_LABEL[next]} ${ic("arrow", "sm")}</button>` : pill("ok", "Final stage")}</div></div>`;
+    const pct = reqDocs.length ? Math.round((reqDone / reqDocs.length) * 100) : 0;
+    const dTone = reqDocs.length && reqDone >= reqDocs.length ? "ok" : reqDone === 0 && reqDocs.length ? "warn" : "info";
+    const d = daysUntil(s.priority_deadline);
+    return `<div class="sch-row">
+      <div style="flex:1;min-width:170px"><div style="font-weight:800;font-size:13px">${esc(s.name)}</div><div class="small muted">${esc(s.program)} · ${esc(s.term)}</div>${s.priority_deadline ? `<div class="small muted" style="margin-top:2px">Priority ${esc(s.priority_deadline)}${d !== null && d >= 0 && d <= 21 ? ` · <b style="color:var(--warn)">${d}d left</b>` : ""}</div>` : ""}</div>
+      <div style="display:grid;gap:4px;min-width:92px"><span class="pill ${stageTone(s.phase)}" style="width:fit-content">${PHASE_LABEL[s.phase] || esc(s.phase)}</span><div class="sch-bars">${PHASES.map((ph, k) => `<button type="button" class="${k < idx ? "done" : k === idx ? "now" : ""}" data-a="uni-advance" data-id="${esc(s.id)}" data-phase="${ph}" aria-label="${PHASE_LABEL[ph]}"></button>`).join("")}</div></div>
+      ${uDocs.length ? `<button type="button" class="chip" style="padding:4px 9px;font-size:11px;display:grid;gap:3px;border-radius:10px" data-a="open-school-docs" data-id="${esc(s.id)}"><span>${reqDone}/${reqDocs.length} compulsory</span><span class="sch-doc-track"><i class="${dTone}" style="width:${pct}%"></i></span></button>` : ""}
+      <div class="row" style="gap:6px">${safeUrl(s.portal_url) ? `<button type="button" class="btn ghost sm" data-a="ext" data-url="${esc(safeUrl(s.portal_url))}">${ic("ext", "sm")}</button>` : ""}${next ? `<button type="button" class="btn sm ghost" data-a="uni-advance" data-id="${esc(s.id)}" data-phase="${next}">${PHASE_LABEL[next]} ${ic("arrow", "sm")}</button>` : pill("ok", "Done")}</div>
+    </div>`;
   }).join("");
-  return `${unis.length ? `<div class="schools">${cards}</div>` : `<div class="card"><div class="empty">No schools yet.</div></div>`}
-    <details class="add"><summary>${ic("plus", "sm")} Add a school manually</summary><form data-form="add-school"><div class="fgrid"><label class="f">Name<input name="name" required /></label><label class="f">Program<input name="program" value="${esc(profileTarget(P()))}" required /></label><label class="f">Priority<input name="priority_deadline" type="date" /></label><label class="f">Final<input name="final_deadline" type="date" /></label></div><div><button type="submit" class="btn">Save school</button></div></form></details>`;
+  return `${bar}${addBox}${filtered.length ? `<div class="sch-tbl-card">${rows}</div>` : `<div class="sch-tbl-card"><div class="empty">No ${noun.toLowerCase()} in this stage.</div></div>`}`;
 }
 
 function emailsView() {
@@ -990,6 +1009,9 @@ document.addEventListener("click", async (ev) => {
     if (x) await callTool("manage_applications", { tasks: [{ id: x.id, title: x.title, phase: x.phase, due_date: x.due_date, priority: x.priority, status: d.status, notes: x.notes || "", university_id: x.university_id }] }, d.status === "done" ? "Task completed" : "Task updated");
     return;
   }
+  if (a === "sch-phase") { S.schoolPhase = d.val; render(); return; }
+  if (a === "toggle-add-school") { S.addSchoolOpen = !S.addSchoolOpen; render(); return; }
+  if (a === "close-add-school") { S.addSchoolOpen = false; render(); return; }
   if (a === "uni-advance") {
     const s = T().universities.find((t) => t.id === d.id);
     if (s) await callTool("manage_applications", { universities: [{ id: s.id, name: s.name, program: s.program, term: s.term, phase: d.phase, status: s.status, priority_deadline: s.priority_deadline, final_deadline: s.final_deadline, funding_signal: s.funding_signal, portal_url: s.portal_url, notes: s.notes || "" }] }, `Moved to ${PHASE_LABEL[d.phase]}`);
@@ -1073,7 +1095,7 @@ document.addEventListener("submit", async (ev) => {
     S.disc.busyP = false;
     render();
   }
-  if (k === "add-school") await callTool("manage_applications", { universities: [{ name: v.name, program: v.program, term: P()?.target_term || "Fall 2027", phase: "prep", priority_deadline: v.priority_deadline || null, final_deadline: v.final_deadline || null, generate_requirements: true }] }, "School added");
+  if (k === "add-school") { await callTool("manage_applications", { universities: [{ name: v.name, program: v.program, term: P()?.target_term || "Fall 2027", phase: "prep", priority_deadline: v.priority_deadline || null, final_deadline: v.final_deadline || null, generate_requirements: true }] }, "School added"); S.addSchoolOpen = false; render(); }
   if (k === "add-task") await callTool("manage_applications", { tasks: [{ title: v.title, due_date: v.due_date || null, priority: v.priority, status: "open", phase: "prep" }] }, "Task added");
   if (k === "save-draft") await callTool("manage_communications", { edit_drafts: [{ id, recipient_name: v.recipient_name, subject: v.subject, body: v.body }] }, "Saved — approval reset");
   if (k === "save-visa" && S.question) {
