@@ -1064,6 +1064,7 @@ function docsView() {
     </div><div class="row mt"><button class="btn sm">Save document</button><button type="button" class="btn ghost sm" data-a="close-add-doc">Cancel</button></div></form>
   </div>` : '';
 
+  const intern = level() === 'internship';
   const topBar = `<div class="doc-bar">
     <div class="doc-bar-meta">
       <span class="pill brand">${ic('target', 'sm')} ${esc(subj.label)} · ${esc(subj.test_type || 'GRE')}</span>
@@ -1071,12 +1072,11 @@ function docsView() {
     </div>
     <div class="doc-actions">
       <button type="button" class="btn ghost sm" data-a="toggle-add-doc">${ic('plus', 'sm')} Add doc</button>
-      <button type="button" class="btn ghost sm" data-a="sync-uni-docs" ${S.syncingDocs ? 'disabled' : ''}>${ic('refresh', 'sm')} ${S.syncingDocs ? 'Syncing…' : 'Sync schools'}</button>
+      <button type="button" class="btn ghost sm" data-a="sync-uni-docs" ${S.syncingDocs ? 'disabled' : ''}>${ic('refresh', 'sm')} ${S.syncingDocs ? 'Syncing…' : (intern ? 'Sync hosts' : 'Sync schools')}</button>
       <button type="button" class="btn sm" data-a="toggle-upload">${ic('upload', 'sm')} Upload file</button>
     </div>
   </div>`;
 
-  const intern = level() === 'internship';
   const admSt = countStats(admDocs);
   const visaSt = countStats(visaDocs);
   const rail = `<aside class="doc-rail" aria-label="Document packets and ${intern ? 'hosts' : 'universities'}">
@@ -1125,20 +1125,21 @@ function docsView() {
       <div><h2>${intern ? 'Compare host &amp; sponsor requirements' : 'Compare school requirements'}</h2><div class="sub">Side-by-side policies for ${esc(subj.label)} — click any row to manage its checklist</div></div>
     </div>
     <div class="cmp-wrap"><table class="cmp">
-      <thead><tr><th>${intern ? 'Host / Sponsor' : 'University'}</th><th>English</th><th>${esc(subj.test_type || 'Test')}</th><th>Financial</th><th>${intern ? 'Rotation / Check' : 'Subject req'}</th></tr></thead>
+      <thead><tr><th>${intern ? 'Host / Sponsor' : 'University'}</th><th>English</th><th>${intern ? 'DS-7002 / Sponsor' : esc(subj.test_type || 'Test')}</th><th>Financial</th><th>${intern ? 'Rotation / Check' : 'Subject req'}</th></tr></thead>
       <tbody>${unis.map(u => {
         const ud = docs.filter(d => d.university_id === u.id);
+        const col3 = intern ? pickCat(ud, 'visa') : pickCat(ud, 'testing');
         const subjDoc = ud.find(d => d.category === 'portfolio' || d.category === 'academic');
-        return `<tr class="cmp-row" data-a="doc-pane" data-val="${esc(u.id)}"><td><b>${esc(u.name.split(' (')[0])}</b><div class="small muted">${esc(u.program)}</div></td><td>${cell(pickCat(ud, 'english'))}</td><td>${cell(pickCat(ud, 'testing'))}</td><td>${cell(pickCat(ud, 'financial'))}</td><td>${cell(subjDoc)}</td></tr>`;
+        return `<tr class="cmp-row" data-a="doc-pane" data-val="${esc(u.id)}"><td><b>${esc(u.name.split(' (')[0])}</b><div class="small muted">${esc(u.program)}</div></td><td>${cell(pickCat(ud, 'english'))}</td><td>${cell(col3)}</td><td>${cell(pickCat(ud, 'financial'))}</td><td>${cell(subjDoc)}</td></tr>`;
       }).join('') || `<tr><td colspan="5" class="empty">${intern ? 'No hosts or sponsors added yet.' : 'No universities added yet.'}</td></tr>`}</tbody>
     </table></div>`;
   } else {
     let title = intern ? 'Application Packet' : 'Admissions Core';
-    let sub = intern ? 'Shared pre-graduation &amp; J-1 application documents' : 'Shared documents across all target schools';
+    let sub = intern ? 'Shared pre-graduation & J-1 application documents' : 'Shared documents across all target schools';
     let items = admDocs;
     if (S.docPane === 'visa') {
       title = intern ? 'J-1 Visa Packet' : 'F-1 Visa Packet';
-      sub = intern ? 'Required documents for DS-7002, DS-2019, SEVIS ($220) &amp; J-1 interview' : 'Required documents for I-20, DS-160 &amp; consular interview';
+      sub = intern ? 'Required documents for DS-7002, DS-2019, SEVIS ($220) & J-1 interview' : 'Required documents for I-20, DS-160 & consular interview';
       items = visaDocs;
     } else if (uniById[S.docPane]) {
       const u = uniById[S.docPane];
@@ -1157,7 +1158,7 @@ function docsView() {
         <button type="button" class="${S.docStatusFilter === 'done' ? 'on' : ''}" data-a="doc-filter" data-val="done">Ready</button>
       </div>
     </div>
-    <div>${filtered.length ? filtered.map(renderCleanRow).join('') : `<div class="empty">${items.length ? 'No items match this filter.' : 'No requirements yet — click "Sync schools" above.'}</div>`}</div>
+    <div>${filtered.length ? filtered.map(renderCleanRow).join('') : `<div class="empty">${items.length ? 'No items match this filter.' : `No requirements yet — click "${intern ? 'Sync hosts' : 'Sync schools'}" above.`}</div>`}</div>
     ${unis.length ? `<div class="doc-foot">Need to check ${esc(subj.test_type || 'GRE')}, English, or financial rules across every ${intern ? 'host &amp; sponsor' : 'school'}? <a href="#docs" data-a="doc-pane" data-val="compare">Compare all ${intern ? 'hosts' : 'schools'} →</a></div>` : ''}`;
   }
 
