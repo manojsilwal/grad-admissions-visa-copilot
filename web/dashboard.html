@@ -258,6 +258,54 @@
     .stars { display: flex; gap: 6px; } .stars button { width: 38px; height: 38px; border-radius: 12px; border: 1.5px solid var(--border); background: var(--surface); font-weight: 800; color: var(--muted); } .stars button.on { background: var(--brand); border-color: var(--brand); color: #fff; }
     .scoredots { display: inline-flex; gap: 3px; } .scoredots i { width: 8px; height: 8px; border-radius: 50%; background: var(--surface); border: 1px solid var(--border); } .scoredots i.on { background: var(--brand); border-color: var(--brand); }
 
+    /* ---------- Visa Probability & Financials ---------- */
+    .vp-banner { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 14px 18px; margin-bottom: 16px; border: 1.5px solid var(--border); border-left: 4px solid var(--brand); }
+    .vp-banner-ring { position: relative; width: 58px; height: 58px; flex: none; }
+    .vp-banner-ring svg { transform: rotate(-90deg); display: block; }
+    .vp-banner-ring .num { position: absolute; inset: 0; display: grid; place-items: center; font-size: 15px; font-weight: 800; }
+    .vp-banner-body { flex: 1; min-width: 210px; display: grid; gap: 5px; }
+    .vp-banner-title { font-weight: 800; font-size: 15px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .vp-top { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 20px; align-items: center; }
+    .vp-gauge-box { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+    .vp-gauge { position: relative; width: 132px; height: 132px; }
+    .vp-gauge svg { transform: rotate(-90deg); display: block; }
+    .vp-gauge .num { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; font-weight: 800; font-size: 30px; line-height: 1; }
+    .vp-gauge .num small { display: block; font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin-top: 4px; }
+    .vp-factors { display: grid; gap: 10px; }
+    .vp-frow { display: grid; gap: 4px; }
+    .vp-fhead { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; font-size: 12.5px; }
+    .vp-fhead b { font-weight: 700; }
+    .vp-fhead .sc { font-weight: 800; font-size: 12px; color: var(--muted); white-space: nowrap; }
+    .vp-fbar { height: 8px; border-radius: 99px; background: var(--surface2); overflow: hidden; }
+    .vp-fbar > i { display: block; height: 100%; border-radius: 99px; transition: width .4s; }
+    .vp-fbar > i.ok { background: var(--ok); } .vp-fbar > i.warn { background: var(--warn); } .vp-fbar > i.bad { background: var(--bad); }
+    .vp-fdet { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .vp-trio { display: grid; gap: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 16px; }
+    .vp-box { background: var(--surface2); border-radius: 14px; padding: 12px 14px; border-top: 3px solid var(--border); }
+    .vp-box.ok { border-top-color: var(--ok); } .vp-box.bad { border-top-color: var(--bad); } .vp-box.brand { border-top-color: var(--brand); }
+    .vp-box h3 { font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; font-weight: 800; color: var(--muted); margin-bottom: 8px; }
+    .vp-box ul { margin: 0; padding-left: 16px; display: grid; gap: 5px; font-size: 12.5px; }
+    .fin-panel { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
+    .fin-kpis { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); margin: 12px 0; }
+    .fin-tile { background: var(--surface2); border-radius: 12px; padding: 10px 12px; }
+    .fin-tile .k { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+    .fin-tile .v { font-size: 18px; font-weight: 800; margin-top: 2px; letter-spacing: -.01em; }
+    .fin-tile .v.ok { color: var(--ok); } .fin-tile .v.bad { color: var(--bad); } .fin-tile .v.warn { color: var(--warn); }
+    .fin-grid { display: grid; gap: 14px; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: start; }
+    .fin-table { width: 100%; border-collapse: collapse; font-size: 12.5px; background: var(--surface2); border-radius: 12px; overflow: hidden; }
+    .fin-table th { text-align: left; font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); padding: 8px 12px; border-bottom: 1px solid var(--border); }
+    .fin-table td { padding: 8px 12px; border-bottom: 1px solid var(--border); }
+    .fin-table tr:last-child td { border-bottom: 0; }
+    .fin-table td.amt { text-align: right; font-weight: 700; white-space: nowrap; }
+    .fin-tips { background: var(--surface2); border-radius: 12px; padding: 11px 14px; }
+    .fin-tips h4 { margin: 0 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+    .fin-tips ul { margin: 0; padding-left: 16px; display: grid; gap: 5px; font-size: 12.5px; }
+    .vp-sim-res { margin-top: 12px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 11px 14px; border-radius: 12px; background: var(--surface); border: 1.5px solid var(--brand); }
+    .vp-delta { font-weight: 800; font-size: 15px; }
+    .vp-delta.up { color: var(--ok); } .vp-delta.down { color: var(--bad); }
+    .vp-disclaimer { font-size: 11.5px; color: var(--muted); margin-top: 12px; }
+    @media (max-width: 820px) { .vp-top { grid-template-columns: 1fr; } .vp-trio { grid-template-columns: 1fr; } .fin-grid { grid-template-columns: 1fr; } .vp-fdet { white-space: normal; } }
+
     /* ---------- Timeline ---------- */
     .tl { position: relative; padding-left: 26px; } .tl::before { content: ""; position: absolute; left: 9px; top: 6px; bottom: 6px; width: 2px; background: var(--border); }
     .tl .ev { position: relative; padding: 0 0 16px; } .tl .ev .pt { position: absolute; left: -26px; top: 1px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); border: 2px solid var(--border); }
@@ -349,8 +397,32 @@ const ROUTES = {
   professor_ra_ta_ga: ['Through professors', 'users', 'RA / TA / GA assistantships'],
   hybrid_both: ['Hybrid', 'shuffle', 'Both routes in parallel'],
   common_app_direct: ['Common App / portal', 'landmark', 'Apply directly online'],
+  direct_host_plus_sponsor: ['Direct host + J-1 sponsor', 'landmark', 'Self-arranged host saves $1,200–$2,000 in fees'],
+  j1_sponsor_placement: ['Full J-1 sponsor placement', 'users', 'Sponsor matches hotel/host + issues DS-2019'],
 };
-const COURSE = { thesis_research: ['Research / Thesis', 'flask', 'Lab work, publications, RA roles'], coursework_professional: ['Coursework / Professional', 'brief', 'Industry-focused, no thesis'], either_unsure: ['Open to both', 'help', "I'm not sure yet"], undergrad_major: ['Undergraduate major', 'book', "Bachelor's degree"] };
+const COURSE = { thesis_research: ['Research / Thesis', 'flask', 'Lab work, publications, RA roles'], coursework_professional: ['Coursework / Professional', 'brief', 'Industry-focused, no thesis'], either_unsure: ['Open to both', 'help', "I'm not sure yet"], undergrad_major: ['Undergraduate major', 'book', "Bachelor's degree"], j1_internship: ['J-1 Internship / Trainee', 'brief', 'Paid U.S. training placement (DS-7002)'] };
+const FUNDING_OPTIONS = [
+  ['', 'Select funding source…'],
+  ['paid_stipend', 'Paid stipend / wages'],
+  ['assistantship_scholarship', 'Assistantship / scholarship'],
+  ['family_savings', 'Family savings'],
+  ['education_loan', 'Education loan'],
+  ['mixed', 'Mixed sources'],
+];
+const FUNDING_LABEL = Object.fromEntries(FUNDING_OPTIONS.filter(([k]) => k));
+const HOUSING_OPTIONS = [
+  ['', 'Select housing option…'],
+  ['included', 'Included (free staff housing)'],
+  ['subsidized', 'Subsidized / discounted'],
+  ['self_paid', 'Self-paid housing'],
+];
+const HOUSING_LABEL = { included: 'Included housing', subsidized: 'Subsidized housing', self_paid: 'Self-paid housing' };
+const levelLabel = l => l === 'internship' ? 'U.S. Internship (J-1)' : l === 'undergraduate' ? 'Undergraduate' : 'Graduate';
+const fmtUsd = n => { const v = Math.round(Number(n || 0)); return (v < 0 ? '-$' : '$') + Math.abs(v).toLocaleString('en-US'); };
+const probColor = pct => pct >= 75 ? 'var(--ok)' : pct >= 60 ? 'var(--info)' : pct >= 45 ? 'var(--warn)' : 'var(--bad)';
+const bandTone = b => b === 'Strong' ? 'ok' : b === 'Moderate-High' ? 'info' : b === 'Moderate' ? 'warn' : 'bad';
+const affordTone = v => { const s = String(v || '').toLowerCase(); if (s.includes('self-sustaining')) return 'ok'; if (s.includes('manageable')) return 'info'; if (s.includes('tight')) return 'warn'; return 'bad'; };
+const tierTone = t => t === 'affordable' ? 'ok' : t === 'moderate' ? 'warn' : 'bad';
 const UG_DOCS = [
   ['high_school_transcripts', 'High school transcripts', 'file'], ['board_exam_certificate', 'Board / +2 certificate', 'award'],
   ['english_proficiency', 'English test (IELTS/TOEFL/Duolingo)', 'globe'], ['sat_act_status', 'SAT / ACT plan', 'target'],
@@ -370,6 +442,10 @@ const PRIOR_GROUPS = {
   undergraduate: [
     ['Secondary / High School', ['+2 Science (NEB / HSEB)', '+2 Management / Commerce', '+2 Humanities', 'High School Diploma (US / International)', 'A-Levels (Cambridge / Edexcel)', 'IB Diploma', 'CBSE / ICSE 12th', 'Diploma / Associate Degree']],
   ],
+  internship: [
+    ['Hospitality & Tourism', ['Bachelor in Hotel Management (BHM) — Final Year', 'B.Sc. Hospitality & Tourism — Final Year', 'Bachelor of Culinary Arts — Final Year', 'BBA Tourism & Events — Final Year']],
+    ['Other Fields (Pre-Grad / Final Year)', ['B.Tech Food Technology — Final Year', 'B.Sc. Computer Science — Final Year', 'B.E. / B.Tech Engineering — Final Year', 'BBA / Business — Final Year', 'B.Des / Design — Final Year']],
+  ],
 };
 const GOAL_GROUPS = {
   graduate: [
@@ -384,8 +460,13 @@ const GOAL_GROUPS = {
     ['Computer Science & Engineering', ['B.S. Computer Science', 'B.S. Data Science', 'B.S. Electrical Engineering', 'B.S. Mechanical Engineering', 'B.S. Civil Engineering', 'B.S. Chemical Engineering']],
     ['Business, Design & Liberal Arts', ['B.S. Business Administration', 'B.S. Finance / Accounting', 'B.A. Economics', 'B.Arch Architecture', 'B.F.A. / B.Des Design', 'B.A. Psychology', 'Undecided / Exploratory']],
   ],
+  internship: [
+    ['Hospitality & Hotel Management', ['Hotel Management / Hospitality J-1 Internship', 'Culinary Arts & F&B J-1 Internship', 'Resort Operations & Front Office Internship', 'Tourism & Event Management Internship']],
+    ['Other International Internships', ['Food Science & QA/QC Internship', 'Software Engineering / IT Internship', 'Engineering Co-op / J-1 Internship', 'Business / Marketing / Finance Internship', 'Design / UX J-1 Internship']],
+  ],
 };
 const MAJOR_GROUPS = [
+  ['Hospitality & Tourism', ['Hotel & Resort Operations', 'Food & Beverage (F&B) Service', 'Culinary Arts & Kitchen Management', 'Front Office & Guest Relations', 'Housekeeping & Revenue Management']],
   ['Food & Life Sciences', ['Food Processing & Preservation', 'Food Microbiology & Safety', 'Food Chemistry & Analysis', 'Dairy / Meat / Cereal Technology', 'Human Nutrition & Dietetics', 'Biotechnology / Genetics', 'Epidemiology / Public Health']],
   ['CS & Data', ['Machine Learning / AI', 'Data Science & Analytics', 'Systems & Cloud Computing', 'Cybersecurity', 'Software Engineering']],
   ['Engineering & Business', ['Power / VLSI / Embedded Systems', 'Robotics & Controls', 'Structural / Geotechnical Engineering', 'Process / Chemical Engineering', 'Finance & Quantitative Analytics', 'Supply Chain & Operations']],
@@ -402,6 +483,7 @@ const S = {
   authed: null, me: null, ws: null, sync: null, seasons: null, view: 'home', wizard: null, wizardDismissed: false,
   disc: { query: '', major: '', season: '', state: '', uni: '', topic: '', unis: null, profs: null, srcU: '', srcP: '', noteP: '', busyU: false, busyP: false, seasonSel: '' },
   draftId: null, question: null, cat: 'program_fit', score: 4, taskFilter: 'all', timer: null, stale: false, pulledAt: 0, uploading: false, docPane: 'admissions', docStatusFilter: 'all', uploadDrawerOpen: false, addDocOpen: false, attachDocId: '', syncingDocs: false,
+  simOpen: false, simBusy: false, simResult: null, sim: null,
   theme: localStorage.getItem('gv_theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
 };
 const T = () => S.ws?.tables || { universities: [], email_drafts: [], documents: [], incoming_replies: [], future_tasks: [], visa_qa_sessions: [], activity_history: [] };
@@ -410,7 +492,7 @@ const filesList = () => S.ws?.uploaded_files || [];
 const FILES_CACHE_KEY = 'gv_files_cache_v1';
 const cacheFiles = () => { try { localStorage.setItem(FILES_CACHE_KEY, JSON.stringify(filesList())); } catch { /* quota */ } };
 const fmtSize = b => { const n = Number(b || 0); return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; };
-const ROUTE_READABLE = { common_app_direct: 'Common App / portal', professor_ra_ta_ga: 'Professor RA/TA/GA', direct_university_rep: 'Direct with university', hybrid_both: 'Hybrid' };
+const ROUTE_READABLE = { common_app_direct: 'Common App / portal', professor_ra_ta_ga: 'Professor RA/TA/GA', direct_university_rep: 'Direct with university', hybrid_both: 'Hybrid', direct_host_plus_sponsor: 'Direct host + J-1 sponsor', j1_sponsor_placement: 'Full J-1 sponsor placement' };
 const formatActivity = s => String(s || '')
   .replace(/route=([a-z_]+)/g, (_, r) => ROUTE_READABLE[r] || r.replace(/_/g, ' '))
   .replace(/\[admissions\]\s*->\s*([a-z_]+)/gi, (_, st) => `(Admissions → ${st.replace(/_/g, ' ')})`)
@@ -619,8 +701,8 @@ const ring = (pct, size = 116, color = '#fff', track = 'rgba(255,255,255,.25)') 
 const WSTEPS = ['Level', 'Background', 'Plan', 'Readiness', 'Review'];
 function syncWizardCustomFlags(d, customObj) {
   const lvl = d.application_level || 'graduate';
-  customObj.prior_education = !!d.prior_education && !isInGroups(PRIOR_GROUPS[lvl], d.prior_education);
-  customObj.target_us_program = !!d.target_us_program && !isInGroups(GOAL_GROUPS[lvl], d.target_us_program);
+  customObj.prior_education = !!d.prior_education && !isInGroups(PRIOR_GROUPS[lvl] || PRIOR_GROUPS.graduate, d.prior_education);
+  customObj.target_us_program = !!d.target_us_program && !isInGroups(GOAL_GROUPS[lvl] || GOAL_GROUPS.graduate, d.target_us_program);
   customObj.bachelor_major = !!d.bachelor_major && !isInGroups(MAJOR_GROUPS, d.bachelor_major);
   customObj.gpa_or_percentage = !!d.gpa_or_percentage && !isInGroups(GPA_GROUPS, d.gpa_or_percentage);
 }
@@ -630,8 +712,15 @@ function startWizard(step = 0) {
   const data = {
     application_level: lvl, prior_education: profilePrior(p), bachelor_major: p.bachelor_major || '', target_us_program: profileTarget(p),
     gpa_or_percentage: p.gpa_or_percentage || '', test_scores_summary: p.test_scores_summary || '', research_or_work_experience: p.research_or_work_experience || '',
-    intake_season: p.intake_season || 'auto', course_type: p.course_type || (lvl === 'undergraduate' ? 'undergrad_major' : 'either_unsure'),
-    application_route: p.application_route || 'auto_recommend', undergrad_doc_readiness: ug, tailor: T().universities.length === 0,
+    intake_season: p.intake_season || 'auto', course_type: p.course_type || (lvl === 'undergraduate' ? 'undergrad_major' : lvl === 'internship' ? 'j1_internship' : 'either_unsure'),
+    application_route: p.application_route || 'auto_recommend', undergrad_doc_readiness: ug,
+    funding_source: p.funding_source || '',
+    annual_budget_usd: p.annual_budget_usd ?? '',
+    expected_stipend_monthly_usd: p.expected_stipend_monthly_usd ?? '',
+    internship_duration_months: p.internship_duration_months ?? (lvl === 'internship' ? 12 : ''),
+    housing_provided: p.housing_provided || '',
+    home_ties_summary: p.home_ties_summary || '',
+    tailor: T().universities.length === 0,
   };
   const custom = {};
   syncWizardCustomFlags(data, custom);
@@ -640,22 +729,33 @@ function startWizard(step = 0) {
 function wizPick(k, v) {
   const d = S.wizard.data; d[k] = v;
   if (k === 'application_level') {
-    d.course_type = v === 'undergraduate' ? 'undergrad_major' : (d.course_type === 'undergrad_major' ? 'either_unsure' : d.course_type);
+    d.course_type = v === 'undergraduate' ? 'undergrad_major' : v === 'internship' ? 'j1_internship' : (['undergrad_major', 'j1_internship'].includes(d.course_type) ? 'either_unsure' : d.course_type);
     if (v === 'undergraduate' && !['auto_recommend', 'common_app_direct'].includes(d.application_route)) d.application_route = 'auto_recommend';
-    if (v === 'graduate' && d.application_route === 'common_app_direct') d.application_route = 'auto_recommend';
+    if (v === 'internship' && !['auto_recommend', 'direct_host_plus_sponsor', 'j1_sponsor_placement'].includes(d.application_route)) d.application_route = 'auto_recommend';
+    if (v === 'graduate' && ['common_app_direct', 'direct_host_plus_sponsor', 'j1_sponsor_placement'].includes(d.application_route)) d.application_route = 'auto_recommend';
+    if (v === 'internship' && !d.internship_duration_months) d.internship_duration_months = 12;
     syncWizardCustomFlags(d, S.wizard.custom || (S.wizard.custom = {}));
     loadSeasons().then(render);
   }
   render();
 }
+const toOptInt = v => { const s = String(v ?? '').trim(); if (!s) return null; const n = parseInt(s, 10); return Number.isFinite(n) && n >= 0 ? n : null; };
 async function wizSave() {
-  const d = S.wizard.data; const ug = d.application_level === 'undergraduate';
-  const profile = { application_level: d.application_level, prior_education: d.prior_education.trim(), bachelor_major: d.bachelor_major.trim(), target_us_program: d.target_us_program.trim(),
+  const d = S.wizard.data; const ug = d.application_level === 'undergraduate'; const intern = d.application_level === 'internship';
+  const profile = {
+    application_level: d.application_level, prior_education: d.prior_education.trim(), bachelor_major: d.bachelor_major.trim(), target_us_program: d.target_us_program.trim(),
     gpa_or_percentage: d.gpa_or_percentage.trim(), test_scores_summary: d.test_scores_summary.trim(), research_or_work_experience: d.research_or_work_experience.trim(),
-    intake_season: d.intake_season, course_type: ug ? 'undergrad_major' : d.course_type, application_route: d.application_route };
+    intake_season: d.intake_season, course_type: ug ? 'undergrad_major' : intern ? 'j1_internship' : d.course_type, application_route: d.application_route,
+    funding_source: d.funding_source || '',
+    annual_budget_usd: toOptInt(d.annual_budget_usd),
+    expected_stipend_monthly_usd: intern ? toOptInt(d.expected_stipend_monthly_usd) : null,
+    internship_duration_months: intern ? (toOptInt(d.internship_duration_months) || 12) : null,
+    housing_provided: d.housing_provided || '',
+    home_ties_summary: String(d.home_ties_summary || '').trim(),
+  };
   if (ug) profile.undergrad_doc_readiness = d.undergrad_doc_readiness;
   const out = await act('manage_applications', { profile, force_reset_quickstart: !!d.tailor }, null);
-  if (out) { S.wizard.saved = out.student_profile || P(); S.wizard.step = 5; await loadSeasons(); render(); }
+  if (out) { S.wizard.saved = out.student_profile || P(); S.wizard.step = 5; S.simResult = null; S.sim = null; await loadSeasons(); render(); }
 }
 const choice = (k, v, icon, title, sub, sel) => `<button type="button" class="choice ${sel ? 'sel' : ''}" data-a="wiz-pick" data-k="${k}" data-val="${v}"><span class="tick">${ic('check', 'sm')}</span><span class="ico">${ic(icon)}</span><span class="t">${esc(title)}</span><span class="s">${esc(sub)}</span></button>`;
 const dropdownField = (field, groups, curVal, { blankLabel, customPlaceholder }) => {
@@ -667,38 +767,62 @@ const dropdownField = (field, groups, curVal, { blankLabel, customPlaceholder })
 };
 
 function wizardView() {
-  const w = S.wizard, d = w.data, ug = d.application_level === 'undergraduate';
+  const w = S.wizard, d = w.data, ug = d.application_level === 'undergraduate', intern = d.application_level === 'internship';
   if (w.step === 5) { const p = w.saved || P() || {}; return `<div class="wiz"><div class="card celebrate"><div class="big">${ic('check', 'lg')}</div><h2>You're all set${S.me?.display_name ? ', ' + esc(firstName()) : ''}!</h2>
     <p class="lead">Your preferences are saved and instantly available in Gemini — no need to repeat them in chat.</p>
-    <div class="chips" style="justify-content:center;margin-bottom:12px">${pill('info', p.application_level === 'undergraduate' ? 'Undergraduate' : 'Graduate')}${pill('info', profileTarget(p))}${pill('info', p.target_term)}${pill('ok', (ROUTES[p.application_route] || [p.application_route])[0])}</div>
+    <div class="chips" style="justify-content:center;margin-bottom:12px">${pill('info', levelLabel(p.application_level))}${pill('info', profileTarget(p))}${pill('info', p.target_term)}${pill('ok', (ROUTES[p.application_route] || [p.application_route])[0])}</div>
     ${(p.eligible_roles || []).length ? `<div class="chips" style="justify-content:center;margin-bottom:6px">${p.eligible_roles.map(r => `<span class="pill brand">${esc(r)}</span>`).join('')}</div>` : ''}
-    <div class="row" style="justify-content:center;margin-top:22px"><button class="btn" data-a="wiz-done" data-v="home">${ic('home', 'sm')} Open my dashboard</button><button class="btn ghost" data-a="wiz-done" data-v="discover">${ic('compass', 'sm')} Find schools</button></div></div></div>`; }
+    <div class="row" style="justify-content:center;margin-top:22px"><button class="btn" data-a="wiz-done" data-v="home">${ic('home', 'sm')} Open my dashboard</button><button class="btn ghost" data-a="wiz-done" data-v="discover">${ic('compass', 'sm')} ${p.application_level === 'internship' ? 'Find hosts & sponsors' : 'Find schools'}</button></div></div></div>`; }
   const prog = `<div class="prog">${WSTEPS.map((s, i) => `<div class="pstep ${i === w.step ? 'now' : i < w.step ? 'done' : ''}"><i>${i < w.step ? ic('check', 'sm') : i + 1}</i>${s}</div>`).join('')}</div>`;
   let body = '';
-  if (w.step === 0) body = `<h2>What are you applying for?</h2><p class="lead">This tailors deadlines, documents and who you should contact.</p>
-    <div class="choices">${choice('application_level', 'undergraduate', 'book', 'Undergraduate', "Bachelor's degree in the USA", ug)}${choice('application_level', 'graduate', 'cap', 'Graduate', "Master's or PhD in the USA", !ug)}</div>`;
+  if (w.step === 0) body = `<h2>What are you applying for?</h2><p class="lead">This tailors deadlines, documents, visa readiness and who you should contact.</p>
+    <div class="choices">${choice('application_level', 'undergraduate', 'book', 'Undergraduate', "Bachelor's degree in the USA", ug)}${choice('application_level', 'graduate', 'cap', 'Graduate', "Master's or PhD in the USA", !ug && !intern)}${choice('application_level', 'internship', 'brief', 'U.S. Internship (J-1)', 'Hotel management or any field — pre-graduation or recent grad', intern)}</div>`;
   if (w.step === 1) body = `<h2>Your background &amp; goal</h2><p class="lead">Select from the dropdowns — or choose Other to enter your own.</p>
-    <div class="sec"><div class="lab">${ug ? 'Education so far' : "Bachelor's degree completed"}</div>${dropdownField('prior_education', PRIOR_GROUPS[d.application_level], d.prior_education, { blankLabel: ug ? 'Select your education level…' : "Select your bachelor's degree…", customPlaceholder: ug ? 'e.g. +2 Science, IB Diploma' : 'e.g. B.Tech Food Technology' })}</div>
-    <div class="sec"><div class="lab">${ug ? 'Bachelor’s program you want in the USA' : 'Master’s program you want in the USA'}</div>${dropdownField('target_us_program', GOAL_GROUPS[d.application_level], d.target_us_program, { blankLabel: ug ? "Select your target bachelor's program…" : "Select your target master's program…", customPlaceholder: ug ? 'e.g. B.S. Food Science' : 'e.g. MS Food Science & Technology' })}</div>
-    <div class="fgrid sec">${ug ? '' : `<label class="f">Major / specialization (optional)${dropdownField('bachelor_major', MAJOR_GROUPS, d.bachelor_major, { blankLabel: 'Select specialization (optional)…', customPlaceholder: 'e.g. Food Processing & Preservation' })}</label>`}<label class="f">GPA or percentage (optional)${dropdownField('gpa_or_percentage', GPA_GROUPS, d.gpa_or_percentage, { blankLabel: 'Select GPA / percentage range…', customPlaceholder: 'e.g. 3.6/4.0 or 82%' })}</label></div>`;
+    <div class="sec"><div class="lab">${ug ? 'Education so far' : intern ? 'Current degree / pre-graduation status' : "Bachelor's degree completed"}</div>${dropdownField('prior_education', PRIOR_GROUPS[d.application_level] || PRIOR_GROUPS.graduate, d.prior_education, { blankLabel: ug ? 'Select your education level…' : intern ? 'Select degree / final-year status…' : "Select your bachelor's degree…", customPlaceholder: ug ? 'e.g. +2 Science, IB Diploma' : intern ? 'e.g. Bachelor in Hotel Management (BHM) — Final Year' : 'e.g. B.Tech Food Technology' })}</div>
+    <div class="sec"><div class="lab">${ug ? 'Bachelor’s program you want in the USA' : intern ? 'Target U.S. internship track' : 'Master’s program you want in the USA'}</div>${dropdownField('target_us_program', GOAL_GROUPS[d.application_level] || GOAL_GROUPS.graduate, d.target_us_program, { blankLabel: ug ? "Select your target bachelor's program…" : intern ? 'Select your target internship field…' : "Select your target master's program…", customPlaceholder: ug ? 'e.g. B.S. Food Science' : intern ? 'e.g. Hotel Management / Hospitality J-1 Internship' : 'e.g. MS Food Science & Technology' })}</div>
+    <div class="fgrid sec">${ug ? '' : `<label class="f">${intern ? 'Specialization / department (optional)' : 'Major / specialization (optional)'}${dropdownField('bachelor_major', MAJOR_GROUPS, d.bachelor_major, { blankLabel: 'Select specialization (optional)…', customPlaceholder: intern ? 'e.g. Hotel & Resort Operations' : 'e.g. Food Processing & Preservation' })}</label>`}<label class="f">GPA or percentage (optional)${dropdownField('gpa_or_percentage', GPA_GROUPS, d.gpa_or_percentage, { blankLabel: 'Select GPA / percentage range…', customPlaceholder: 'e.g. 3.6/4.0 or 82%' })}</label></div>`;
   if (w.step === 2) {
-    const seasonChips = ['auto', 'fall', 'spring', 'summer', 'winter'].map(s => { const t = s === 'auto' ? null : termFor(s); const sub = s === 'auto' ? `Recommended: ${S.seasons?.recommended_next_term || '…'}` : t ? `${t.term} · priority ${t.priority_deadline}` : 'No open window';
+    const seasonChips = ['auto', 'fall', 'spring', 'summer', 'winter'].map(s => { const t = s === 'auto' ? null : termFor(s); const sub = s === 'auto' ? `Recommended: ${S.seasons?.recommended_next_term || '…'}` : t ? `${t.term} · priority ${t.priority_deadline}` : (intern ? 'Rolling J-1 window' : 'No open window');
       return `<button type="button" class="choice ${d.intake_season === s ? 'sel' : ''}" data-a="wiz-pick" data-k="intake_season" data-val="${s}"><span class="tick">${ic('check', 'sm')}</span><span class="t" style="text-transform:capitalize">${s === 'auto' ? 'Auto' : s}</span><span class="s">${esc(sub)}</span></button>`; }).join('');
-    const routes = (ug ? ['auto_recommend', 'common_app_direct'] : ['auto_recommend', 'direct_university_rep', 'professor_ra_ta_ga', 'hybrid_both']).map(r => choice('application_route', r, ROUTES[r][1], ROUTES[r][0], ROUTES[r][2], d.application_route === r)).join('');
-    body = `<h2>When &amp; how will you apply?</h2><p class="lead">Dates below are live, based on today (${esc(todayStr())}).</p>
-      <div class="sec"><div class="lab">Intake season</div><div class="choices">${seasonChips}</div></div>
-      ${ug ? '' : `<div class="sec"><div class="lab">Program type</div><div class="choices">${['thesis_research', 'coursework_professional', 'either_unsure'].map(c => choice('course_type', c, COURSE[c][1], COURSE[c][0], COURSE[c][2], d.course_type === c)).join('')}</div></div>`}
+    const routeKeys = ug ? ['auto_recommend', 'common_app_direct'] : intern ? ['auto_recommend', 'direct_host_plus_sponsor', 'j1_sponsor_placement'] : ['auto_recommend', 'direct_university_rep', 'professor_ra_ta_ga', 'hybrid_both'];
+    const routes = routeKeys.map(r => choice('application_route', r, ROUTES[r][1], ROUTES[r][0], ROUTES[r][2], d.application_route === r)).join('');
+    body = `<h2>When &amp; how will you apply?</h2><p class="lead">${intern ? 'J-1 sponsors typically need 8–12 weeks for DS-2019 &amp; visa processing.' : 'Dates below are live, based on today (' + esc(todayStr()) + ').'}</p>
+      <div class="sec"><div class="lab">${intern ? 'Target start window' : 'Intake season'}</div><div class="choices">${seasonChips}</div></div>
+      ${ug || intern ? '' : `<div class="sec"><div class="lab">Program type</div><div class="choices">${['thesis_research', 'coursework_professional', 'either_unsure'].map(c => choice('course_type', c, COURSE[c][1], COURSE[c][0], COURSE[c][2], d.course_type === c)).join('')}</div></div>`}
       <div class="sec"><div class="lab">Application route</div><div class="choices">${routes}</div></div>`;
   }
-  if (w.step === 3) body = ug ? `<h2>How ready are your documents?</h2><p class="lead">Be honest — this builds your checklist and to-do list.</p>
+  if (w.step === 3) {
+    const finSection = `<div class="sec" style="padding-top:16px;border-top:1px solid var(--border)"><div class="lab" style="display:flex;align-items:center;gap:6px">${ic('dollar', 'sm')} Financials &amp; Home Ties</div>
+      <div class="fgrid">
+        <label class="f">Funding source<select data-bind-val="funding_source">${FUNDING_OPTIONS.map(([v, l]) => `<option value="${esc(v)}" ${d.funding_source === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+        <label class="f">${intern ? 'Available upfront budget (USD)' : 'Available annual budget (USD)'}<input type="number" min="0" max="500000" step="100" data-bind="annual_budget_usd" value="${esc(d.annual_budget_usd)}" placeholder="${intern ? 'e.g. 4500' : 'e.g. 32000'}" /></label>
+        ${intern ? `<label class="f">Expected monthly stipend (USD)<input type="number" min="0" max="30000" step="50" data-bind="expected_stipend_monthly_usd" value="${esc(d.expected_stipend_monthly_usd)}" placeholder="e.g. 2800" /></label>
+        <label class="f">Duration (months)<input type="number" min="1" max="24" data-bind="internship_duration_months" value="${esc(d.internship_duration_months || 12)}" placeholder="12" /></label>
+        <label class="f">Housing<select data-bind-val="housing_provided">${HOUSING_OPTIONS.map(([v, l]) => `<option value="${esc(v)}" ${d.housing_provided === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>` : ''}
+      </div>
+      <label class="f sec">Home-country ties (strengthens visa readiness)<textarea data-bind="home_ties_summary" style="min-height:76px" placeholder="${intern ? 'Returning to complete final year of BHM degree and join local hospitality group' : 'Family ties, return career plans, employer sponsorship, or local obligations'}">${esc(d.home_ties_summary)}</textarea></label></div>`;
+    body = ug ? `<h2>Readiness &amp; financials</h2><p class="lead">Be honest — this builds your checklist, to-do list, and visa readiness estimate.</p>
       <div class="tiles">${UG_DOCS.map(([k, label, icon]) => `<div class="tile"><div class="tile-head"><span class="ico" style="width:32px;height:32px">${ic(icon, 'sm')}</span><span class="grow">${esc(label)}</span></div><div class="seg">${SEG.map(([v, l]) => `<button type="button" class="${d.undergrad_doc_readiness[k] === v ? 'on ' + v : ''}" data-a="wiz-ug" data-k="${k}" data-val="${v}">${l}</button>`).join('')}</div></div>`).join('')}</div>
-      <label class="f sec">Test scores so far (optional)<input data-bind="test_scores_summary" value="${esc(d.test_scores_summary)}" placeholder="e.g. SAT 1380, IELTS 7.0" /></label>`
-    : `<h2>Experience &amp; tests</h2><p class="lead">Helps us pick the right route and write better outreach.</p>
-      <label class="f">Research or work experience (optional)<textarea data-bind="research_or_work_experience" placeholder="e.g. Undergraduate ML research lab, IEEE paper, 1 year internship">${esc(d.research_or_work_experience)}</textarea></label>
-      <label class="f sec">Test scores (optional)<input data-bind="test_scores_summary" value="${esc(d.test_scores_summary)}" placeholder="e.g. GRE 325, IELTS 7.5" /></label>`;
-  if (w.step === 4) body = `<h2>Review &amp; save</h2><p class="lead">You can change any of this later — here or in Gemini.</p>
-    <div class="sumgrid">${[['Level', d.application_level === 'undergraduate' ? 'Undergraduate' : 'Graduate', 'cap', 0], ['Background', d.prior_education || '—', 'book', 1], ['Goal', d.target_us_program || '—', 'target', 1], ['Intake', d.intake_season === 'auto' ? 'Auto (' + (S.seasons?.recommended_next_term || 'next open') + ')' : (termFor(d.intake_season)?.term || (d.intake_season[0].toUpperCase() + d.intake_season.slice(1))), 'clock', 2], ['Route', (ROUTES[d.application_route] || [d.application_route])[0], 'users', 2], ug ? ['Docs ready', Object.values(d.undergrad_doc_readiness).filter(v => v === 'ready').length + ' / 8', 'file', 3] : ['Program type', (COURSE[d.course_type] || [d.course_type])[0], 'flask', 2]].map(([k, v, i, st]) => `<div class="sumtile"><div class="k">${ic(i, 'sm')} ${k}</div><div class="v">${esc(v)}</div><button class="btn ghost sm ed" data-a="wiz-go" data-step="${st}" aria-label="Edit ${esc(k)}" title="Edit ${esc(k)}">${ic('edit', 'sm')}</button></div>`).join('')}</div>
-    <label class="item mt" style="cursor:pointer"><input type="checkbox" data-bind-check="tailor" ${d.tailor ? 'checked' : ''} style="width:20px;height:20px"/><span class="grow"><span class="t">Build my starter plan</span><span class="s" style="display:block">${T().universities.length ? 'Replaces your current schools, drafts and tasks.' : '9 schools, drafts, documents and tasks tailored to you.'}</span></span></label>`;
+      <label class="f sec">Test scores so far (optional)<input data-bind="test_scores_summary" value="${esc(d.test_scores_summary)}" placeholder="e.g. SAT 1380, IELTS 7.0" /></label>${finSection}`
+    : `<h2>${intern ? 'Experience, English &amp; financials' : 'Experience, tests &amp; financials'}</h2><p class="lead">${intern ? 'Helps estimate your J-1 affordability, sponsor fees &amp; visa approval readiness.' : 'Helps us pick the right route, write better outreach &amp; estimate visa readiness.'}</p>
+      <label class="f">${intern ? 'Hospitality / practical experience (optional)' : 'Research or work experience (optional)'}<textarea data-bind="research_or_work_experience" style="min-height:92px" placeholder="${intern ? 'e.g. 6-month hotel front office training, F&B banquet service, BHM coursework' : 'e.g. Undergraduate ML research lab, IEEE paper, 1 year internship'}">${esc(d.research_or_work_experience)}</textarea></label>
+      <label class="f sec">${intern ? 'English / test scores (optional)' : 'Test scores (optional)'}<input data-bind="test_scores_summary" value="${esc(d.test_scores_summary)}" placeholder="${intern ? 'e.g. IELTS 7.0 or strong spoken English' : 'e.g. GRE 325, IELTS 7.5'}" /></label>${finSection}`;
+  }
+  if (w.step === 4) {
+    const finSummary = [d.funding_source ? (FUNDING_LABEL[d.funding_source] || d.funding_source) : '', d.annual_budget_usd !== '' ? fmtUsd(d.annual_budget_usd) + (intern ? ' upfront' : '/yr') : ''].filter(Boolean).join(' · ') || 'Not set';
+    const items = [
+      ['Level', levelLabel(d.application_level), 'cap', 0],
+      ['Background', d.prior_education || '—', 'book', 1],
+      ['Goal', d.target_us_program || '—', 'target', 1],
+      ['Intake', d.intake_season === 'auto' ? 'Auto (' + (S.seasons?.recommended_next_term || 'next open') + ')' : (termFor(d.intake_season)?.term || (d.intake_season[0].toUpperCase() + d.intake_season.slice(1))), 'clock', 2],
+      ['Route', (ROUTES[d.application_route] || [d.application_route])[0], 'users', 2],
+      ug ? ['Docs ready', Object.values(d.undergrad_doc_readiness).filter(v => v === 'ready').length + ' / 8', 'file', 3] : intern ? ['Stipend & housing', (d.expected_stipend_monthly_usd !== '' ? fmtUsd(d.expected_stipend_monthly_usd) + '/mo' : 'TBD') + (d.housing_provided ? ' · ' + HOUSING_LABEL[d.housing_provided] : ''), 'dollar', 3] : ['Program type', (COURSE[d.course_type] || [d.course_type])[0], 'flask', 2],
+      ['Financials', finSummary, 'dollar', 3],
+    ];
+    body = `<h2>Review &amp; save</h2><p class="lead">You can change any of this later — here or in Gemini.</p>
+    <div class="sumgrid">${items.map(([k, v, i, st]) => `<div class="sumtile"><div class="k">${ic(i, 'sm')} ${k}</div><div class="v">${esc(v)}</div><button class="btn ghost sm ed" data-a="wiz-go" data-step="${st}" aria-label="Edit ${esc(k)}" title="Edit ${esc(k)}">${ic('edit', 'sm')}</button></div>`).join('')}</div>
+    <label class="item mt" style="cursor:pointer"><input type="checkbox" data-bind-check="tailor" ${d.tailor ? 'checked' : ''} style="width:20px;height:20px"/><span class="grow"><span class="t">Build my starter plan</span><span class="s" style="display:block">${T().universities.length ? (intern ? 'Replaces your current hosts, drafts and tasks.' : 'Replaces your current schools, drafts and tasks.') : (intern ? 'Curated hosts & J-1 sponsors, DS-7002/NOC docs, drafts and tasks.' : '9 schools, drafts, documents and tasks tailored to you.')}</span></span></label>`;
+  }
   const last = w.step === 4;
   return `<div class="wiz"><div class="card">${prog}${body}<div class="wiz-foot">${w.step === 0 ? (P() ? `<button class="btn ghost" data-a="wiz-cancel">Cancel</button>` : '<span></span>') : `<button class="btn ghost" data-a="wiz-back">${ic('back', 'sm')} Back</button>`}
     <button class="btn" data-a="${last ? 'wiz-save' : 'wiz-next'}">${last ? ic('check', 'sm') + ' Save my preferences' : 'Continue ' + ic('arrow', 'sm')}</button></div></div></div>`;
@@ -708,7 +832,17 @@ function wizardView() {
 const promptList = () => {
   const first = T().universities[0]?.name || 'Purdue University';
   const topic = profileTarget(P()) || 'machine learning';
-  if (P()?.application_level === 'undergraduate') {
+  const lvl = P()?.application_level;
+  if (lvl === 'internship') {
+    return [
+      'Compare upfront fees for Marriott vs HRC International',
+      'How can I make my hotel internship affordable?',
+      'Check my J-1 DS-7002 & Enrollment/NOC checklist',
+      `Draft a direct inquiry to ${first} HR`,
+      'Start a J-1 visa mock interview',
+    ];
+  }
+  if (lvl === 'undergraduate') {
     return [
       'Open my Grad & Visa dashboard',
       'Check my upcoming undergraduate deadlines',
@@ -730,31 +864,50 @@ const geminiCard = () => `<div class="card"><div class="card-h">${ic('sparkles')
   ${promptList().map(p => `<button class="prompt" data-a="copy" data-t="${esc(p)}">${ic('copy', 'sm')}<span>${esc(p)}</span></button>`).join('')}
   <div class="row mt"><button class="btn ghost sm" data-a="copy" data-t="${esc(location.origin + '/mcp')}">${ic('link' in ICONS ? 'link' : 'copy', 'sm')} Copy connector URL</button></div></div>`;
 
+function visaBannerHtml() {
+  const vp = S.ws?.visa_probability;
+  if (!vp) return '';
+  const pct = Number(vp.probability_pct ?? 0);
+  const col = probColor(pct);
+  const r = 23, c = 2 * Math.PI * r;
+  const verdict = vp.financial_breakdown?.affordability_verdict || '';
+  return `<div class="card vp-banner" style="border-left-color:${col}">
+    <div class="vp-banner-ring"><svg width="58" height="58"><circle cx="29" cy="29" r="${r}" fill="none" stroke="var(--surface2)" stroke-width="6"/><circle cx="29" cy="29" r="${r}" fill="none" stroke="${col}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - pct / 100)}"/></svg><div class="num" style="color:${col}">${pct}%</div></div>
+    <div class="vp-banner-body">
+      <div class="vp-banner-title"><span>Visa Approval Probability</span><span class="pill brand">${esc(vp.visa_type || 'F-1')}</span><span class="pill ${bandTone(vp.band)}">${esc(vp.band || '')}</span>${verdict ? `<span class="pill ${affordTone(verdict)}">${esc(verdict)}</span>` : ''}</div>
+      <div class="small muted">${esc(vp.disclaimer || 'Heuristic readiness estimate based on consular 214(b) factors — not an official U.S. Embassy decision.')}</div>
+    </div>
+    <button class="btn sm" data-a="nav" data-v="visa">Open Visa Probability ${ic('arrow', 'sm')}</button>
+  </div>`;
+}
+
 function homeView() {
   const p = P(), t = T(), tot = S.ws?.overview?.totals || {};
-  if (S.ws?.onboarding_required) return `<div class="card hero"><div><h2>Welcome, ${esc(firstName())} 👋</h2><p>Answer a few quick questions and we'll build your personal plan — schools, deadlines, documents and emails.</p>
+  if (S.ws?.onboarding_required) return `<div class="card hero"><div><h2>Welcome, ${esc(firstName())} 👋</h2><p>Answer a few quick questions and we'll build your personal plan — schools or internship hosts, deadlines, documents and emails.</p>
     <div class="row" style="margin-top:18px"><button class="btn" data-a="wiz-start">${ic('sliders', 'sm')} Start setup · 2 min</button></div></div></div><div class="mt">${geminiCard()}</div>`;
   const pct = docsReady(); const rec = S.seasons?.recommended_next_term;
   const upc = t.universities.filter(u => u.priority_deadline).map(u => ({ u, d: daysUntil(u.priority_deadline) })).filter(x => x.d !== null && x.d >= -3).sort((a, b) => a.d - b.d).slice(0, 4);
   const tasks = t.future_tasks.filter(x => x.status !== 'done').sort((a, b) => (a.due_date || '9').localeCompare(b.due_date || '9')).slice(0, 5);
   const review = t.email_drafts.filter(d => d.status === 'draft').slice(0, 4);
-  const ugl = p?.application_level === 'undergraduate';
+  const intern = p?.application_level === 'internship';
+  const vp = S.ws?.visa_probability;
   return `<div class="card hero"><div><h2>Hi ${esc(firstName())}, here's your ${esc(p?.target_term || rec || '')} plan</h2><p>${esc(profilePrior(p))} → <b>${esc(profileTarget(p))}</b></p>
-    <div class="chips"><span class="pill">${ugl ? 'Undergraduate' : 'Graduate'}</span><span class="pill">${esc((ROUTES[p?.application_route] || [p?.application_route || '—'])[0])}</span>${(p?.eligible_roles || []).slice(0, 3).map(r => `<span class="pill">${esc(r.replace(/\s*\(.*/, ''))}</span>`).join('')}</div>
-    <div class="row" style="margin-top:16px"><button class="btn" data-a="nav" data-v="discover">${ic('compass', 'sm')} Discover schools</button><button class="btn ghost" data-a="nav" data-v="setup">${ic('sliders', 'sm')} Edit preferences</button></div></div>
-    <div class="ring">${ring(pct)}<div class="num"><div>${pct}%<small>admissions</small></div></div></div></div>
+    <div class="chips"><span class="pill">${levelLabel(p?.application_level)}</span><span class="pill">${esc((ROUTES[p?.application_route] || [p?.application_route || '—'])[0])}</span>${(p?.eligible_roles || []).slice(0, 3).map(r => `<span class="pill">${esc(r.replace(/\s*\(.*/, ''))}</span>`).join('')}</div>
+    <div class="row" style="margin-top:16px"><button class="btn" data-a="nav" data-v="discover">${ic('compass', 'sm')} ${intern ? 'Find hosts & sponsors' : 'Discover schools'}</button><button class="btn ghost" data-a="nav" data-v="setup">${ic('sliders', 'sm')} Edit preferences</button></div></div>
+    <div class="ring">${ring(pct)}<div class="num"><div>${pct}%<small>${intern ? 'packet' : 'admissions'}</small></div></div></div></div>
   <div class="kpis">
-    <div class="card kpi" data-a="nav" data-v="schools"><span class="badge">${ic('landmark')}</span><div><div class="v">${t.universities.length}</div><div class="l">Schools</div></div></div>
+    <div class="card kpi" data-a="nav" data-v="schools"><span class="badge">${ic('landmark')}</span><div><div class="v">${t.universities.length}</div><div class="l">${intern ? 'Hosts & Sponsors' : 'Schools'}</div></div></div>
     <div class="card kpi warn" data-a="nav" data-v="emails"><span class="badge">${ic('mail')}</span><div><div class="v">${tot.drafts_awaiting_approval ?? 0}</div><div class="l">To review</div></div></div>
     <div class="card kpi ok" data-a="nav" data-v="docs"><span class="badge">${ic('file')}</span><div><div class="v">${t.documents.filter(d => d.status === 'ready' || d.status === 'submitted').length}/${t.documents.length}</div><div class="l">All docs</div></div></div>
     <div class="card kpi info" data-a="nav" data-v="tasks"><span class="badge">${ic('tasks')}</span><div><div class="v">${tot.open_tasks ?? 0}</div><div class="l">Open tasks</div></div></div>
-    <div class="card kpi" data-a="nav" data-v="visa"><span class="badge">${ic('plane')}</span><div><div class="v">${tot.visa_avg_readiness ? tot.visa_avg_readiness + '/5' : '—'}</div><div class="l">Visa ready</div></div></div></div>
+    <div class="card kpi" data-a="nav" data-v="visa"><span class="badge">${ic('plane')}</span><div><div class="v">${vp ? vp.probability_pct + '%' : (tot.visa_avg_readiness ? tot.visa_avg_readiness + '/5' : '—')}</div><div class="l">${vp ? 'Visa chance' : 'Visa ready'}</div></div></div></div>
+  ${visaBannerHtml()}
   <div class="grid g2">
     <div class="card"><div class="card-h">${ic('clock')}<h2>Upcoming deadlines</h2></div>${upc.length ? upc.map(({ u, d }) => `<div class="item"><div class="grow"><div class="t">${esc(u.name)}</div><div class="s">Priority ${esc(u.priority_deadline)} · ${esc(u.funding_signal || u.program)}</div></div>${daysBadge(d)}</div>`).join('') : `<div class="empty">${ic('clock')}No deadlines yet</div>`}</div>
     <div class="card"><div class="card-h">${ic('tasks')}<h2>Next actions</h2></div>${tasks.length ? tasks.map(x => { const d = daysUntil(x.due_date); return `<div class="item"><button class="check" data-a="task-set" data-id="${esc(x.id)}" data-status="done" title="Mark done" aria-label="Mark done: ${esc(x.title)}">${ic('check', 'sm')}</button><div class="grow"><div class="t">${esc(x.title)}</div><div class="s">${x.due_date ? 'Due ' + esc(x.due_date) : 'No date'}</div></div>${d !== null && d <= 14 ? pill(d < 0 ? 'high' : 'medium', d < 0 ? 'overdue' : d + 'd') : pill(x.priority)}</div>`; }).join('') : `<div class="empty">${ic('check')}All caught up</div>`}</div>
     <div class="card"><div class="card-h">${ic('mail')}<h2>Needs your review</h2></div>${review.length ? review.map(d => `<div class="item"><span class="ico">${ic('mail', 'sm')}</span><div class="grow"><div class="t">${esc(d.subject)}</div><div class="s">To ${esc(d.recipient_name)}</div></div><button class="btn sm" data-a="open-draft" data-id="${esc(d.id)}">Review</button></div>`).join('') : `<div class="empty">${ic('mail')}No drafts waiting</div>`}</div>
     ${geminiCard()}</div>
-  <div class="card mt"><div class="card-h">${ic('compass')}<h2>Intake windows · today ${esc(todayStr())}</h2><span class="spacer"></span><span class="small muted">Ordered by application deadline</span></div>${seasonsHtml()}</div>`;
+  <div class="card mt"><div class="card-h">${ic('compass')}<h2>${intern ? 'J-1 internship windows' : 'Intake windows'} · today ${esc(todayStr())}</h2><span class="spacer"></span><span class="small muted">Ordered by application deadline</span></div>${seasonsHtml()}</div>`;
 }
 function seasonsHtml() {
   const arr = (S.seasons?.seasons || []).slice(0, 8); if (!arr.length) return '<div class="skel"></div>';
@@ -766,25 +919,37 @@ function seasonsHtml() {
 function setupView() {
   if (S.wizard) return wizardView();
   const p = P(); if (!p) return `<div class="card"><div class="empty">${ic('sliders')}No preferences yet.<br><br><button class="btn" data-a="wiz-start">Start setup</button></div></div>`;
-  const ug = p.application_level === 'undergraduate'; const rd = p.undergrad_doc_readiness || {};
+  const ug = p.application_level === 'undergraduate', intern = p.application_level === 'internship'; const rd = p.undergrad_doc_readiness || {};
   const showSeason = p.intake_season && p.intake_season !== 'auto' && !String(p.target_term || '').toLowerCase().includes(p.intake_season.toLowerCase());
   const tile = (k, v, i, st) => `<div class="sumtile"><div class="k">${ic(i, 'sm')} ${k}</div><div class="v">${esc(v || '—')}</div><button class="btn ghost sm ed" data-a="wiz-start" data-step="${st}" aria-label="Edit ${esc(k)}" title="Edit ${esc(k)}">${ic('edit', 'sm')}</button></div>`;
   return `<div class="card hero" style="grid-template-columns:1fr"><div><h2>My preferences</h2><p>Shared live with Gemini — edit here or just tell Gemini what changed.</p></div></div>
-  <div class="card mt"><div class="sumgrid">${tile('Level', ug ? 'Undergraduate' : 'Graduate', 'cap', 0)}${tile('Background', profilePrior(p), 'book', 1)}${tile('Goal', profileTarget(p), 'target', 1)}${tile('Intake', (p.target_term || '') + (showSeason ? ' · ' + p.intake_season : ''), 'clock', 2)}
-    ${tile('Route', (ROUTES[p.application_route] || [p.application_route])[0], 'users', 2)}${ug ? '' : tile('Program type', (COURSE[p.course_type] || [p.course_type])[0], 'flask', 2)}${tile('GPA', p.gpa_or_percentage, 'award', 1)}${tile('Tests', p.test_scores_summary, 'edit', 3)}</div></div>
+  <div class="card mt"><div class="sumgrid">${tile('Level', levelLabel(p.application_level), intern ? 'brief' : 'cap', 0)}${tile('Background', profilePrior(p), 'book', 1)}${tile('Goal', profileTarget(p), 'target', 1)}${tile('Intake', (p.target_term || '') + (showSeason ? ' · ' + p.intake_season : ''), 'clock', 2)}
+    ${tile('Route', (ROUTES[p.application_route] || [p.application_route])[0], 'users', 2)}${ug || intern ? '' : tile('Program type', (COURSE[p.course_type] || [p.course_type])[0], 'flask', 2)}${tile('GPA', p.gpa_or_percentage, 'award', 1)}${tile('Tests', p.test_scores_summary, 'edit', 3)}
+    ${tile('Funding', FUNDING_LABEL[p.funding_source] || '—', 'dollar', 3)}${tile(intern ? 'Upfront budget' : 'Annual budget', p.annual_budget_usd != null ? fmtUsd(p.annual_budget_usd) : '—', 'dollar', 3)}
+    ${intern ? tile('Monthly stipend', p.expected_stipend_monthly_usd != null ? fmtUsd(p.expected_stipend_monthly_usd) + '/mo' : '—', 'dollar', 3) + tile('Housing', HOUSING_LABEL[p.housing_provided] || '—', 'home', 3) + tile('Duration', (p.internship_duration_months || 12) + ' mo', 'clock', 3) : ''}</div>
+    ${p.home_ties_summary ? `<div class="item mt"><span class="ico" style="width:32px;height:32px">${ic('globe', 'sm')}</span><div class="grow"><div class="t" style="font-size:12px">Home-country ties</div><div class="s">${esc(p.home_ties_summary)}</div></div></div>` : ''}</div>
   <div class="grid g2 mt"><div class="card"><div class="card-h">${ic('sparkles')}<h2>Recommended for you</h2></div><div class="item"><span class="ico">${ic((ROUTES[p.recommended_route] || [0, 'sparkles'])[1])}</span><div class="grow"><div class="t">${esc((ROUTES[p.recommended_route] || [p.recommended_route])[0])}</div><div class="s">${esc((ROUTES[p.recommended_route] || [0, 0, ''])[2])}</div></div></div>
     <div class="chips" style="margin-top:12px">${(p.eligible_roles || []).map(r => `<span class="pill brand">${esc(r)}</span>`).join('')}</div>${p.route_guidance ? `<details class="add"><summary>${ic('help', 'sm')} Why this route?</summary><p class="small muted" style="padding-bottom:12px">${esc(p.route_guidance)}</p></details>` : ''}</div>
     ${ug ? `<div class="card"><div class="card-h">${ic('file')}<h2>Document readiness</h2></div>${UG_DOCS.map(([k, label, icon]) => `<div class="item"><span class="ico" style="width:30px;height:30px">${ic(icon, 'sm')}</span><div class="grow t" style="font-size:13px">${esc(label)}</div>${pill(rd[k] || 'missing')}</div>`).join('')}<div class="row mt"><button class="btn ghost sm" data-a="wiz-start" data-step="3">Update readiness</button></div></div>` : geminiCard()}</div>`;
 }
 
 function discoverView() {
-  const d = S.disc, p = P(); const lvl = level();
+  const d = S.disc, p = P(); const lvl = level(); const intern = lvl === 'internship';
   if (!d.query && !d.major) { d.major = profileTarget(p) || ''; }
   if (!d.uni) d.uni = T().universities[0]?.name || ''; if (!d.topic) d.topic = profileTarget(p) || '';
   const have = new Set(T().universities.map(u => u.name.toLowerCase()));
-  const uniCards = d.busyU ? '<div class="skel"></div><div class="skel"></div>' : d.unis === null ? `<div class="empty">${ic('search')}Search to scan live U.S. universities</div>` : d.unis.length ? `<div class="schools">${d.unis.map((u, i) => { const added = have.has(u.name.toLowerCase());
+  const uniCards = d.busyU ? '<div class="skel"></div><div class="skel"></div>' : d.unis === null ? `<div class="empty">${ic('search')}${intern ? 'Search to scan curated internship hosts &amp; J-1 designated sponsors' : 'Search to scan live U.S. universities'}</div>` : d.unis.length ? `<div class="schools">${d.unis.map((u, i) => { const added = have.has(u.name.toLowerCase());
+    const finMeta = intern ? `<div class="row">
+      ${u.host_type ? `<span class="pill ${u.host_type === 'employer' ? 'brand' : 'info'}">${u.host_type === 'employer' ? 'Host Employer' : 'J-1 Sponsor'}</span>` : ''}
+      ${u.affordability_tier ? `<span class="pill ${tierTone(u.affordability_tier)}">${esc(u.affordability_tier)}</span>` : ''}
+      ${u.estimated_monthly_stipend_usd ? `<span class="pill ok">${fmtUsd(u.estimated_monthly_stipend_usd)}/mo</span>` : ''}
+      ${u.estimated_upfront_usd ? `<span class="pill warn">${fmtUsd(u.estimated_upfront_usd)} upfront</span>` : ''}
+      ${u.housing_option ? `<span class="pill">${esc(HOUSING_LABEL[u.housing_option] || u.housing_option)}</span>` : ''}
+    </div>` : '';
     return `<div class="card school"><div class="row between"><div class="nm">${esc(u.name)}</div>${pill(u.intake_status || 'upcoming')}</div><div class="small muted">${esc(u.state || 'USA')} · ${esc(u.suggested_program || '')} · ${esc(u.suggested_term || '')}</div>
+    ${finMeta}
     <div class="row">${u.priority_deadline ? `<span class="pill info">Priority ${esc(u.priority_deadline)}</span>` : ''}${u.final_deadline ? `<span class="pill">Final ${esc(u.final_deadline)}</span>` : ''}</div>${u.funding_signal ? `<div class="small muted">${esc(u.funding_signal)}</div>` : ''}
+    ${intern && u.notes ? `<div class="small muted">${esc(u.notes)}</div>` : ''}
     <div class="row between" style="margin-top:auto">${safeUrl(u.homepage_url) ? `<a class="small" style="color:var(--brand);font-weight:700;text-decoration:none" href="${esc(safeUrl(u.homepage_url))}" target="_blank" rel="noopener noreferrer">Website ${ic('ext', 'sm')}</a>` : '<span></span>'}
     ${added ? `<span class="pill ok">${ic('check', 'sm')} In your list</span>` : `<button class="btn sm" data-a="add-uni" data-i="${i}">${ic('plus', 'sm')} Add</button>`}</div></div>`; }).join('')}</div>` : `<div class="empty">${ic('search')}No matches. Try a broader keyword.</div>`;
   const profCards = d.busyP ? '<div class="skel"></div><div class="skel"></div>' : d.profs === null ? `<div class="empty">${ic('users')}Find researchers by university and topic</div>` : d.profs.length ? `<div class="schools">${d.profs.map((f, i) => { const papers = (f.recent_papers || []).slice(0, 2);
@@ -792,16 +957,16 @@ function discoverView() {
     ${papers.map(pp => `<div class="small">• ${safeUrl(pp.url) ? `<a style="color:var(--brand);text-decoration:none" href="${esc(safeUrl(pp.url))}" target="_blank" rel="noopener noreferrer">${esc(pp.title)}</a>` : esc(pp.title)} <span class="muted">${esc(pp.year || '')}</span></div>`).join('')}
     <div class="small muted" style="background:var(--surface2);padding:8px 10px;border-radius:10px">${esc(f.email_verification_note || 'Verify the official .edu email before sending.')}</div>
     <div class="row between" style="margin-top:auto">${safeUrl(f.openalex_url) ? `<a class="small" style="color:var(--brand);font-weight:700;text-decoration:none" href="${esc(safeUrl(f.openalex_url))}" target="_blank" rel="noopener noreferrer">Profile ${ic('ext', 'sm')}</a>` : '<span></span>'}<button class="btn sm" data-a="prof-draft" data-i="${i}">${ic('mail', 'sm')} Draft email</button></div></div>`; }).join('')}</div>` : `<div class="empty">${ic('users')}${esc(d.noteP || 'No matching researchers found.')}</div>`;
-  return `<div class="card"><div class="card-h">${ic('clock')}<h2>Live intake calendar</h2><span class="spacer"></span><span class="small muted">Ordered by application deadline</span><span class="pill brand">${lvl === 'undergraduate' ? 'Undergraduate' : 'Graduate'}</span></div>${seasonsHtml()}</div>
-  <div class="card mt"><div class="card-h">${ic('landmark')}<h2>Find universities</h2></div><form data-form="scan-unis"><div class="fgrid"><label class="f">Keyword<input name="query" value="${esc(d.query)}" placeholder="e.g. Purdue" /></label><label class="f">Major<input name="major" list="discoverMajors" value="${esc(d.major)}" placeholder="e.g. Food Science, Computer Science" /><datalist id="discoverMajors">${flatOpts(GOAL_GROUPS[lvl]).map(m => `<option value="${esc(m)}"></option>`).join('')}</datalist></label>
-    <label class="f">Season<select name="season"><option value="">Any</option>${['fall', 'spring', 'summer', 'winter'].map(s => `<option value="${s}" ${d.season === s ? 'selected' : ''}>${s[0].toUpperCase() + s.slice(1)}</option>`).join('')}</select></label><label class="f">State (optional)<input name="state" value="${esc(d.state)}" placeholder="e.g. IN" /></label></div>
-    <div class="row" style="margin-top:12px"><button class="btn" ${d.busyU ? 'disabled' : ''}>${ic('search', 'sm')} Scan universities</button></div></form><div class="mt">${uniCards}</div></div>
+  return `<div class="card"><div class="card-h">${ic('clock')}<h2>${intern ? 'J-1 internship windows' : 'Live intake calendar'}</h2><span class="spacer"></span><span class="small muted">Ordered by application deadline</span><span class="pill brand">${levelLabel(lvl)}</span></div>${seasonsHtml()}</div>
+  <div class="card mt"><div class="card-h">${ic(intern ? 'brief' : 'landmark')}<h2>${intern ? 'Find Internship Hosts &amp; J-1 Sponsors' : 'Find universities'}</h2></div><form data-form="scan-unis"><div class="fgrid"><label class="f">Keyword<input name="query" value="${esc(d.query)}" placeholder="${intern ? 'e.g. Marriott, HRC, Hilton' : 'e.g. Purdue'}" /></label><label class="f">${intern ? 'Field / role' : 'Major'}<input name="major" list="discoverMajors" value="${esc(d.major)}" placeholder="${intern ? 'e.g. Hotel Management, Culinary, Software' : 'e.g. Food Science, Computer Science'}" /><datalist id="discoverMajors">${flatOpts(GOAL_GROUPS[lvl] || GOAL_GROUPS.graduate).map(m => `<option value="${esc(m)}"></option>`).join('')}</datalist></label>
+    <label class="f">Season<select name="season"><option value="">Any</option>${['fall', 'spring', 'summer', 'winter'].map(s => `<option value="${s}" ${d.season === s ? 'selected' : ''}>${s[0].toUpperCase() + s.slice(1)}</option>`).join('')}</select></label><label class="f">State (optional)<input name="state" value="${esc(d.state)}" placeholder="${intern ? 'e.g. FL, CA, CO' : 'e.g. IN'}" /></label></div>
+    <div class="row" style="margin-top:12px"><button class="btn" ${d.busyU ? 'disabled' : ''}>${ic('search', 'sm')} ${intern ? 'Scan hosts & sponsors' : 'Scan universities'}</button>${intern ? `<span class="small muted">Shows stipend, upfront fees, housing &amp; affordability tier</span>` : ''}</div></form><div class="mt">${uniCards}</div></div>
   ${lvl === 'graduate' ? `<div class="card mt"><div class="card-h">${ic('users')}<h2>Find professors &amp; labs</h2></div><form data-form="scan-profs"><div class="fgrid"><label class="f">University<input name="uni" value="${esc(d.uni)}" placeholder="e.g. Purdue University" required /></label><label class="f">Research topic<input name="topic" value="${esc(d.topic)}" placeholder="e.g. machine learning" required /></label></div>
     <div class="row" style="margin-top:12px"><button class="btn" ${d.busyP ? 'disabled' : ''}>${ic('search', 'sm')} Find researchers</button><span class="small muted">Live from OpenAlex · emails are never guessed</span></div></form><div class="mt">${profCards}</div></div>` : ''}`;
 }
 
 function schoolsView() {
-  const u = T().universities;
+  const u = T().universities; const intern = level() === 'internship';
   const allDocs = T().documents;
   const cards = u.map(s => { const i = PHASES.indexOf(s.phase), next = PHASES[i + 1], d = daysUntil(s.priority_deadline);
     const uDocs = allDocs.filter(x => x.university_id === s.id);
@@ -813,9 +978,9 @@ function schoolsView() {
     ${uDocs.length ? `<div class="row"><button type="button" class="chip" style="padding:4px 10px;font-size:11.5px" data-a="open-school-docs" data-id="${esc(s.id)}">${ic('file', 'sm')} ${reqDone}/${reqDocs.length} compulsory docs · ${uDocs.length} total</button></div>` : ''}
     ${s.funding_signal ? `<div class="small muted">${esc(s.funding_signal)}</div>` : ''}
     <div class="row between" style="margin-top:auto">${safeUrl(s.portal_url) ? `<a class="small" style="color:var(--brand);font-weight:700;text-decoration:none" href="${esc(safeUrl(s.portal_url))}" target="_blank" rel="noopener noreferrer">Website ${ic('ext', 'sm')}</a>` : '<span></span>'}${next ? `<button class="btn sm ghost" data-a="uni-advance" data-id="${esc(s.id)}" data-phase="${next}">Move to ${PHASE_LABEL[next]} ${ic('arrow', 'sm')}</button>` : pill('ok', 'Final stage')}</div></div>`; }).join('');
-  return `${u.length ? `<div class="schools">${cards}</div>` : `<div class="card"><div class="empty">${ic('landmark')}No schools yet.<br><br><button class="btn" data-a="nav" data-v="discover">Discover schools</button></div></div>`}
-  <details class="add"><summary>${ic('plus', 'sm')} Add a school manually</summary><form data-form="add-school"><div class="fgrid"><label class="f">Name<input name="name" required /></label><label class="f">Program<input name="program" value="${esc(profileTarget(P()))}" required /></label>
-  <label class="f">Priority deadline<input name="priority_deadline" type="date" /></label><label class="f">Final deadline<input name="final_deadline" type="date" /></label></div><div><button class="btn">Save school</button></div></form></details>`;
+  return `${u.length ? `<div class="schools">${cards}</div>` : `<div class="card"><div class="empty">${ic('landmark')}${intern ? 'No hosts or sponsors yet.' : 'No schools yet.'}<br><br><button class="btn" data-a="nav" data-v="discover">${intern ? 'Find hosts & sponsors' : 'Discover schools'}</button></div></div>`}
+  <details class="add"><summary>${ic('plus', 'sm')} ${intern ? 'Add a host or sponsor manually' : 'Add a school manually'}</summary><form data-form="add-school"><div class="fgrid"><label class="f">${intern ? 'Host / sponsor name' : 'Name'}<input name="name" required /></label><label class="f">${intern ? 'Internship track' : 'Program'}<input name="program" value="${esc(profileTarget(P()))}" required /></label>
+  <label class="f">Priority deadline<input name="priority_deadline" type="date" /></label><label class="f">Final deadline<input name="final_deadline" type="date" /></label></div><div><button class="btn">${intern ? 'Save host' : 'Save school'}</button></div></form></details>`;
 }
 
 function emailsView() {
@@ -911,15 +1076,16 @@ function docsView() {
     </div>
   </div>`;
 
+  const intern = level() === 'internship';
   const admSt = countStats(admDocs);
   const visaSt = countStats(visaDocs);
-  const rail = `<aside class="doc-rail" aria-label="Document packets and universities">
+  const rail = `<aside class="doc-rail" aria-label="Document packets and ${intern ? 'hosts' : 'universities'}">
     <div class="doc-rail-label">Core packets</div>
-    <button type="button" class="doc-nav ${S.docPane === 'admissions' ? 'on' : ''}" data-a="doc-pane" data-val="admissions"><span class="lbl">Admissions Core</span><span class="cnt ${admSt.req && admSt.done === admSt.req ? 'done' : ''}">${admSt.done}/${admSt.req}</span></button>
-    <button type="button" class="doc-nav ${S.docPane === 'visa' ? 'on' : ''}" data-a="doc-pane" data-val="visa"><span class="lbl">F-1 Visa Packet</span><span class="cnt ${visaSt.req && visaSt.done === visaSt.req ? 'done' : ''}">${visaSt.done}/${visaSt.req}</span></button>
+    <button type="button" class="doc-nav ${S.docPane === 'admissions' ? 'on' : ''}" data-a="doc-pane" data-val="admissions"><span class="lbl">${intern ? 'Application Packet' : 'Admissions Core'}</span><span class="cnt ${admSt.req && admSt.done === admSt.req ? 'done' : ''}">${admSt.done}/${admSt.req}</span></button>
+    <button type="button" class="doc-nav ${S.docPane === 'visa' ? 'on' : ''}" data-a="doc-pane" data-val="visa"><span class="lbl">${intern ? 'J-1 Visa Packet' : 'F-1 Visa Packet'}</span><span class="cnt ${visaSt.req && visaSt.done === visaSt.req ? 'done' : ''}">${visaSt.done}/${visaSt.req}</span></button>
     <button type="button" class="doc-nav ${S.docPane === 'files' ? 'on' : ''}" data-a="doc-pane" data-val="files"><span class="lbl">Uploaded Files</span><span class="cnt">${files.length}</span></button>
-    <button type="button" class="doc-nav ${S.docPane === 'compare' ? 'on' : ''}" data-a="doc-pane" data-val="compare">${ic('landmark', 'sm')}<span class="lbl">Compare Schools</span></button>
-    ${unis.length ? `<div class="doc-rail-sep"></div><div class="doc-rail-label">By university (${unis.length})</div>
+    <button type="button" class="doc-nav ${S.docPane === 'compare' ? 'on' : ''}" data-a="doc-pane" data-val="compare">${ic('landmark', 'sm')}<span class="lbl">${intern ? 'Compare Hosts' : 'Compare Schools'}</span></button>
+    ${unis.length ? `<div class="doc-rail-sep"></div><div class="doc-rail-label">${intern ? 'By host / sponsor' : 'By university'} (${unis.length})</div>
     ${unis.map(u => {
       const st = countStats(docs.filter(d => d.university_id === u.id));
       const shortName = u.name.split(' (')[0].replace('University of ', 'U. ');
@@ -956,23 +1122,23 @@ function docsView() {
     const pickCat = (arr, cat) => arr.find(d => d.category === cat);
     const cell = d => d ? `<span title="${esc(d.notes || '')}">${reqPill(d.requirement_level)}</span>` : '<span class="muted small">—</span>';
     mainHtml = `<div class="doc-head">
-      <div><h2>Compare school requirements</h2><div class="sub">Side-by-side policies for ${esc(subj.label)} — click any school to manage its checklist</div></div>
+      <div><h2>${intern ? 'Compare host &amp; sponsor requirements' : 'Compare school requirements'}</h2><div class="sub">Side-by-side policies for ${esc(subj.label)} — click any row to manage its checklist</div></div>
     </div>
     <div class="cmp-wrap"><table class="cmp">
-      <thead><tr><th>University</th><th>English</th><th>${esc(subj.test_type || 'Test')}</th><th>Financial</th><th>Subject req</th></tr></thead>
+      <thead><tr><th>${intern ? 'Host / Sponsor' : 'University'}</th><th>English</th><th>${esc(subj.test_type || 'Test')}</th><th>Financial</th><th>${intern ? 'Rotation / Check' : 'Subject req'}</th></tr></thead>
       <tbody>${unis.map(u => {
         const ud = docs.filter(d => d.university_id === u.id);
         const subjDoc = ud.find(d => d.category === 'portfolio' || d.category === 'academic');
         return `<tr class="cmp-row" data-a="doc-pane" data-val="${esc(u.id)}"><td><b>${esc(u.name.split(' (')[0])}</b><div class="small muted">${esc(u.program)}</div></td><td>${cell(pickCat(ud, 'english'))}</td><td>${cell(pickCat(ud, 'testing'))}</td><td>${cell(pickCat(ud, 'financial'))}</td><td>${cell(subjDoc)}</td></tr>`;
-      }).join('') || `<tr><td colspan="5" class="empty">No universities added yet.</td></tr>`}</tbody>
+      }).join('') || `<tr><td colspan="5" class="empty">${intern ? 'No hosts or sponsors added yet.' : 'No universities added yet.'}</td></tr>`}</tbody>
     </table></div>`;
   } else {
-    let title = 'Admissions Core';
-    let sub = 'Shared documents across all target schools';
+    let title = intern ? 'Application Packet' : 'Admissions Core';
+    let sub = intern ? 'Shared pre-graduation &amp; J-1 application documents' : 'Shared documents across all target schools';
     let items = admDocs;
     if (S.docPane === 'visa') {
-      title = 'F-1 Visa Packet';
-      sub = 'Required documents for I-20, DS-160 & consular interview';
+      title = intern ? 'J-1 Visa Packet' : 'F-1 Visa Packet';
+      sub = intern ? 'Required documents for DS-7002, DS-2019, SEVIS ($220) &amp; J-1 interview' : 'Required documents for I-20, DS-160 &amp; consular interview';
       items = visaDocs;
     } else if (uniById[S.docPane]) {
       const u = uniById[S.docPane];
@@ -992,7 +1158,7 @@ function docsView() {
       </div>
     </div>
     <div>${filtered.length ? filtered.map(renderCleanRow).join('') : `<div class="empty">${items.length ? 'No items match this filter.' : 'No requirements yet — click "Sync schools" above.'}</div>`}</div>
-    ${unis.length ? `<div class="doc-foot">Need to check ${esc(subj.test_type || 'GRE')}, IELTS, or financial rules across every school? <a href="#docs" data-a="doc-pane" data-val="compare">Compare all schools →</a></div>` : ''}`;
+    ${unis.length ? `<div class="doc-foot">Need to check ${esc(subj.test_type || 'GRE')}, English, or financial rules across every ${intern ? 'host &amp; sponsor' : 'school'}? <a href="#docs" data-a="doc-pane" data-val="compare">Compare all ${intern ? 'hosts' : 'schools'} →</a></div>` : ''}`;
   }
 
   return `${topBar}${S.uploadDrawerOpen && S.docPane !== 'files' ? uploadBoxHtml(true) : ''}${addDocDrawer}<div class="doc-shell">${rail}<section class="doc-main">${mainHtml}</section></div>`;
@@ -1007,10 +1173,119 @@ function tasksView() {
   <details class="add"><summary>${ic('plus', 'sm')} Add a task</summary><form data-form="add-task"><div class="fgrid"><label class="f">Task<input name="title" required /></label><label class="f">Due<input name="due_date" type="date" /></label><label class="f">Priority<select name="priority"><option value="high">High</option><option value="medium" selected>Medium</option><option value="low">Low</option></select></label></div><div><button class="btn">Add task</button></div></form></details>`;
 }
 
+function ensureSim() {
+  if (S.sim) return S.sim;
+  const p = P() || {};
+  S.sim = {
+    gpa_or_percentage: p.gpa_or_percentage || '',
+    test_scores_summary: p.test_scores_summary || '',
+    funding_source: p.funding_source || '',
+    annual_budget_usd: p.annual_budget_usd ?? '',
+    expected_stipend_monthly_usd: p.expected_stipend_monthly_usd ?? '',
+    housing_provided: p.housing_provided || '',
+    internship_duration_months: p.internship_duration_months ?? (level() === 'internship' ? 12 : ''),
+    university_tier: '',
+    docs_ready_pct: String(docsReady()),
+  };
+  return S.sim;
+}
+function visaProbabilityCardHtml() {
+  const vp = S.ws?.visa_probability;
+  if (!vp) return `<div class="card" style="margin-bottom:16px"><div class="card-h">${ic('target')}<h2>Visa Approval Probability &amp; Financial Readiness</h2></div><div class="empty">Save your preferences to calculate your visa readiness and financial breakdown.<br><br><button class="btn sm" data-a="wiz-start">Set preferences</button></div></div>`;
+  const pct = Number(vp.probability_pct ?? 0);
+  const col = probColor(pct);
+  const r = 56, c = 2 * Math.PI * r;
+  const factors = vp.factors || [];
+  const fb = vp.financial_breakdown || {};
+  const isInternFin = fb.mode === 'internship';
+  const verdict = fb.affordability_verdict || '';
+  const net = Number(fb.net_outcome_usd ?? 0);
+  const costItems = fb.cost_items || [];
+  const tips = fb.cost_saving_tips || [];
+  const sim = ensureSim();
+  const sr = S.simResult;
+  const srDelta = sr ? Number(sr.probability_pct ?? 0) - pct : 0;
+  const simPreviewHtml = sr ? `<div class="vp-sim-res">
+    <span class="pill brand">Preview only</span>
+    <span class="vp-delta ${srDelta > 0 ? 'up' : srDelta < 0 ? 'down' : ''}">${pct}% → ${sr.probability_pct}% (${srDelta >= 0 ? '+' : ''}${srDelta}%)</span>
+    <span class="pill ${bandTone(sr.band)}">${esc(sr.band || '')}</span>
+    ${sr.financial_breakdown?.affordability_verdict ? `<span class="pill ${affordTone(sr.financial_breakdown.affordability_verdict)}">${esc(sr.financial_breakdown.affordability_verdict)}</span>` : ''}
+    <span class="small muted">Saved profile unchanged.</span>
+  </div>` : '';
+  return `<div class="card" style="margin-bottom:16px">
+    <div class="card-h">${ic('target')}<h2>Visa Approval Probability &amp; Financial Breakdown</h2><span class="spacer"></span><span class="pill brand">${esc(vp.visa_type || 'F-1')}</span><span class="pill ${bandTone(vp.band)}">${esc(vp.band || '')}</span></div>
+    <div class="vp-top">
+      <div class="vp-gauge-box">
+        <div class="vp-gauge">
+          <svg width="132" height="132"><circle cx="66" cy="66" r="${r}" fill="none" stroke="var(--surface2)" stroke-width="11"/><circle cx="66" cy="66" r="${r}" fill="none" stroke="${col}" stroke-width="11" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - pct / 100)}"/></svg>
+          <div class="num" style="color:${col}"><div>${pct}%<small>${esc(vp.band || '')}</small></div></div>
+        </div>
+        <div class="small muted">${esc(vp.visa_type || '')} readiness</div>
+      </div>
+      <div class="vp-factors">
+        ${factors.map(f => {
+          const max = Math.max(1, Number(f.max_score || 1));
+          const sc = Number(f.score || 0);
+          const w = Math.min(100, Math.round((100 * sc) / max));
+          const st = f.status || 'warn';
+          return `<div class="vp-frow"><div class="vp-fhead"><b>${esc(f.label)}</b><span class="sc">${sc} / ${max}</span></div><div class="vp-fbar"><i class="${esc(st)}" style="width:${w}%"></i></div>${f.detail ? `<div class="vp-fdet" title="${esc(f.detail)}">${esc(f.detail)}</div>` : ''}</div>`;
+        }).join('')}
+      </div>
+    </div>
+    <div class="vp-trio">
+      <div class="vp-box ok"><h3>Strengths</h3><ul>${(vp.strengths || []).map(x => `<li>${esc(x)}</li>`).join('') || '<li class="muted">Complete your profile to highlight strengths.</li>'}</ul></div>
+      <div class="vp-box bad"><h3>Risks to address</h3><ul>${(vp.risks || []).map(x => `<li>${esc(x)}</li>`).join('') || '<li class="muted">No major risks flagged.</li>'}</ul></div>
+      <div class="vp-box brand"><h3>Top actions</h3><ul>${(vp.action_items || []).map(x => `<li>${esc(x)}</li>`).join('') || '<li class="muted">Keep practicing mock Q&amp;A.</li>'}</ul></div>
+    </div>
+    <div class="fin-panel">
+      <div class="row between"><div class="row">${ic('dollar')}<h2 style="font-size:15px">Financial &amp; Affordability Breakdown</h2></div>${verdict ? `<span class="pill ${affordTone(verdict)}">${esc(verdict)}</span>` : ''}</div>
+      <div class="fin-kpis">
+        ${isInternFin ? `
+          <div class="fin-tile"><div class="k">Upfront cost</div><div class="v">${fmtUsd(fb.upfront_cost_usd)}</div></div>
+          <div class="fin-tile"><div class="k">Monthly stipend</div><div class="v ok">${fmtUsd(fb.monthly_stipend_usd)}</div></div>
+          <div class="fin-tile"><div class="k">Monthly living</div><div class="v">${fmtUsd(fb.monthly_living_usd)}</div></div>
+          <div class="fin-tile"><div class="k">Duration</div><div class="v">${esc(fb.duration_months || 12)} mo</div></div>
+          <div class="fin-tile"><div class="k">Net outcome</div><div class="v ${net >= 0 ? 'ok' : 'bad'}">${net >= 0 ? '+' : ''}${fmtUsd(net)}</div></div>
+        ` : `
+          <div class="fin-tile"><div class="k">Annual cost est.</div><div class="v">${fmtUsd(fb.annual_cost_estimate_usd)}</div></div>
+          <div class="fin-tile"><div class="k">Available budget</div><div class="v ok">${fmtUsd(fb.available_budget_usd)}</div></div>
+          <div class="fin-tile"><div class="k">Gap / surplus</div><div class="v ${Number(fb.available_budget_usd || 0) >= Number(fb.annual_cost_estimate_usd || 0) ? 'ok' : 'warn'}">${Number(fb.available_budget_usd || 0) - Number(fb.annual_cost_estimate_usd || 0) >= 0 ? '+' : ''}${fmtUsd(Number(fb.available_budget_usd || 0) - Number(fb.annual_cost_estimate_usd || 0))}</div></div>
+        `}
+      </div>
+      <div class="fin-grid">
+        ${costItems.length ? `<table class="fin-table"><thead><tr><th>Cost item</th><th style="text-align:right">Amount</th></tr></thead><tbody>${costItems.map(it => `<tr><td>${esc(it.label)}</td><td class="amt">${fmtUsd(it.amount_usd)}</td></tr>`).join('')}</tbody></table>` : '<div></div>'}
+        ${tips.length ? `<div class="fin-tips"><h4>Cost-saving tips</h4><ul>${tips.map(tp => `<li>${esc(tp)}</li>`).join('')}</ul></div>` : ''}
+      </div>
+    </div>
+    <details class="add vp-sim" ${S.simOpen ? 'open' : ''}>
+      <summary data-a="sim-toggle">${ic('sliders', 'sm')} Interactive &ldquo;What-If&rdquo; Simulator (no data saved)</summary>
+      <form data-form="vp-simulate">
+        <div class="fgrid">
+          <label class="f">GPA / %<input data-sim="gpa_or_percentage" value="${esc(sim.gpa_or_percentage)}" placeholder="e.g. 3.6/4.0" /></label>
+          <label class="f">Tests / English<input data-sim="test_scores_summary" value="${esc(sim.test_scores_summary)}" placeholder="e.g. IELTS 7.5, GRE 325" /></label>
+          <label class="f">Funding source<select data-sim-val="funding_source">${FUNDING_OPTIONS.map(([v, l]) => `<option value="${esc(v)}" ${sim.funding_source === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+          <label class="f">Budget (USD)<input type="number" min="0" max="500000" step="100" data-sim="annual_budget_usd" value="${esc(sim.annual_budget_usd)}" placeholder="e.g. 6000" /></label>
+          <label class="f">Monthly stipend (USD)<input type="number" min="0" max="30000" step="50" data-sim="expected_stipend_monthly_usd" value="${esc(sim.expected_stipend_monthly_usd)}" placeholder="e.g. 3000" /></label>
+          <label class="f">Housing<select data-sim-val="housing_provided">${HOUSING_OPTIONS.map(([v, l]) => `<option value="${esc(v)}" ${sim.housing_provided === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+          <label class="f">Duration (months)<input type="number" min="1" max="24" data-sim="internship_duration_months" value="${esc(sim.internship_duration_months)}" placeholder="12" /></label>
+          <label class="f">University tier<select data-sim-val="university_tier"><option value="" ${!sim.university_tier ? 'selected' : ''}>Auto (from list)</option><option value="top" ${sim.university_tier === 'top' ? 'selected' : ''}>Top / Tier-1</option><option value="mid" ${sim.university_tier === 'mid' ? 'selected' : ''}>Mid / Solid</option><option value="any" ${sim.university_tier === 'any' ? 'selected' : ''}>General / Any</option></select></label>
+          <label class="f">Docs ready %<input type="number" min="0" max="100" data-sim="docs_ready_pct" value="${esc(sim.docs_ready_pct)}" placeholder="80" /></label>
+        </div>
+        <div class="row">
+          <button class="btn sm" ${S.simBusy ? 'disabled' : ''}>${ic('sparkles', 'sm')} ${S.simBusy ? 'Simulating…' : 'Simulate'}</button>
+          <button type="button" class="btn ghost sm" data-a="sim-reset">Reset</button>
+        </div>
+        ${simPreviewHtml}
+      </form>
+    </details>
+    <div class="vp-disclaimer">${esc(vp.disclaimer || 'Heuristic readiness estimate based on consular 214(b) factors — not an official U.S. Embassy decision.')}</div>
+  </div>`;
+}
 function visaView() {
   const q = S.question, ses = T().visa_qa_sessions; const cats = [['program_fit', 'Program fit'], ['funding', 'Funding'], ['home_ties', 'Home ties'], ['academic_history', 'Academics'], ['general', 'General']];
   const tm = S.timer; const left = tm ? tm.left : 45; const c = 2 * Math.PI * 54;
-  return `<div class="card"><div class="card-h">${ic('plane')}<h2>F-1 mock interview</h2></div><div class="chips" style="margin-bottom:14px">${cats.map(([v, l]) => `<button class="chip ${S.cat === v ? 'on' : ''}" data-a="visa-cat" data-val="${v}">${l}</button>`).join('')}</div>
+  const intern = level() === 'internship';
+  return `${visaProbabilityCardHtml()}<div class="card"><div class="card-h">${ic('plane')}<h2>${intern ? 'J-1 mock interview' : 'F-1 mock interview'}</h2></div><div class="chips" style="margin-bottom:14px">${cats.map(([v, l]) => `<button class="chip ${S.cat === v ? 'on' : ''}" data-a="visa-cat" data-val="${v}">${l}</button>`).join('')}</div>
     ${q ? `<div class="qcard"><span class="pill brand">${esc(q.category.replace('_', ' '))}</span><div class="q">${esc(q.question)}</div><div class="small muted">${esc(q.coaching_tip || '')}</div></div>
       <div class="row mt" style="align-items:flex-start;gap:20px"><div class="timer"><svg width="120" height="120"><circle cx="60" cy="60" r="54" fill="none" stroke="var(--surface2)" stroke-width="9"/><circle id="tring" cx="60" cy="60" r="54" fill="none" stroke="${left <= 15 ? 'var(--warn)' : 'var(--brand)'}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - left / 45)}"/></svg><div class="tn" id="tnum">${left}s</div></div>
       <form data-form="save-visa" style="flex:1;min-width:260px;display:grid;gap:12px"><label class="f">Your answer (aim for 30–45 seconds)<textarea name="user_answer" required placeholder="Speak it out loud first, then type the gist…"></textarea></label>
@@ -1031,14 +1306,28 @@ function historyView() {
 }
 
 /* ================= shell ================= */
-const TITLES = { home: ['Home', 'Your plan at a glance'], setup: ['My Preferences', 'Set once, used everywhere'], discover: ['Discover', 'Live schools, professors & intake windows'], schools: ['Schools', 'Track every application'], emails: ['Emails', 'Review before anything is sent'], docs: ['Documents', 'Admissions & visa checklists'], tasks: ['Tasks', 'What to do next'], visa: ['Visa Prep', 'Practice the F-1 interview'], history: ['Activity', 'Everything that changed — here or in Gemini'] };
+function titlesMap() {
+  const intern = level() === 'internship';
+  return {
+    home: ['Home', 'Your plan at a glance'],
+    setup: ['My Preferences', 'Set once, used everywhere'],
+    discover: ['Discover', intern ? 'Internship hosts, J-1 sponsors & windows' : 'Live schools, professors & intake windows'],
+    schools: [intern ? 'Hosts & Sponsors' : 'Schools', intern ? 'Track every host & J-1 sponsor' : 'Track every application'],
+    emails: ['Emails', 'Review before anything is sent'],
+    docs: ['Documents', intern ? 'Application & J-1 visa checklists' : 'Admissions & visa checklists'],
+    tasks: ['Tasks', 'What to do next'],
+    visa: ['Visa Prep', intern ? 'J-1 probability, affordability & mock Q&A' : 'F-1 probability, affordability & mock Q&A'],
+    history: ['Activity', 'Everything that changed — here or in Gemini'],
+  };
+}
 function counts() { const t = T(); return { schools: t.universities.length, emails: t.email_drafts.filter(d => d.status === 'draft').length, docs: t.documents.filter(d => d.status === 'missing').length, tasks: t.future_tasks.filter(x => x.status !== 'done').length }; }
 function paintSync() { const el = $('#syncpill'); if (!el) return; const lc = S.sync?.last_change;
   el.innerHTML = `<span class="dot ${S.stale ? 'stale' : ''}"></span>${S.stale ? '<b>New changes</b> — <a href="#" data-a="refresh" style="color:var(--brand);font-weight:800">refresh</a>' : '<b>Synced</b> ' + esc(ago(new Date(S.pulledAt).toISOString()))}${lc ? `<span class="lastc"> · last: ${lc.source === 'gemini' ? 'Gemini' : 'web'} ${esc(ago(lc.created_at))}</span>` : ''}`; }
 function shell(inner) {
-  const c = counts(); const [title, sub] = TITLES[S.view];
+  const c = counts(); const intern = level() === 'internship'; const [title, sub] = titlesMap()[S.view];
+  const navItems = NAV.map(([id, label, icon]) => [id, id === 'schools' && intern ? 'Hosts & Sponsors' : label, icon]);
   return `<div class="shell"><aside class="side"><div class="logo"><div class="logo-mark">${ic('cap', 'lg')}</div><span>Grad &amp; Visa<br><span class="muted" style="font-weight:600;font-size:11px">Copilot</span></span></div>
-    <nav class="nav">${NAV.map(([id, label, icon]) => `<button class="${S.view === id ? 'on' : ''}" data-a="nav" data-v="${id}" aria-label="${esc(label)}" title="${esc(label)}">${ic(icon)}<span class="lbl">${label}</span>${c[{ schools: 'schools', emails: 'emails', docs: 'docs', tasks: 'tasks' }[id]] ? `<span class="count ${id === 'emails' || id === 'docs' ? 'alert' : ''}">${c[id]}</span>` : ''}</button>`).join('')}</nav>
+    <nav class="nav">${navItems.map(([id, label, icon]) => `<button class="${S.view === id ? 'on' : ''}" data-a="nav" data-v="${id}" aria-label="${esc(label)}" title="${esc(label)}">${ic(icon)}<span class="lbl">${label}</span>${c[{ schools: 'schools', emails: 'emails', docs: 'docs', tasks: 'tasks' }[id]] ? `<span class="count ${id === 'emails' || id === 'docs' ? 'alert' : ''}">${c[id]}</span>` : ''}</button>`).join('')}</nav>
     <div class="side-foot"><button data-a="theme">${ic(S.theme === 'dark' ? 'sun' : 'moon', 'sm')} ${S.theme === 'dark' ? 'Light' : 'Dark'} mode</button><button data-a="export">${ic('download', 'sm')} Export my data</button><button data-a="delete-data">${ic('trash', 'sm')} Delete my data</button><button data-a="signout">${ic('logout', 'sm')} Sign out${S.me?.email ? ' · ' + esc(S.me.email) : ''}</button></div></aside>
   <main class="main"><div class="top"><div><h1>${esc(title)}</h1><div class="sub">${esc(sub)}</div></div><span class="spacer"></span><div class="mob-util"><button class="btn ghost sm" data-a="theme" aria-label="Toggle theme" title="Toggle theme">${ic(S.theme === 'dark' ? 'sun' : 'moon', 'sm')}</button><button class="btn ghost sm" data-a="export" aria-label="Export my data" title="Export my data">${ic('download', 'sm')}</button><button class="btn ghost sm" data-a="delete-data" aria-label="Delete my data" title="Delete my data">${ic('trash', 'sm')}</button><button class="btn ghost sm" data-a="signout" aria-label="Sign out" title="Sign out">${ic('logout', 'sm')}</button></div><button class="btn ghost sm" data-a="refresh" title="Refresh" aria-label="Refresh">${ic('refresh', 'sm')}</button><div class="sync" id="syncpill"></div></div>
     ${S.stale ? `<div class="banner">${ic('sparkles')} Gemini just changed something. <a href="#" data-a="refresh" style="color:inherit;text-decoration:underline">Load the latest</a></div>` : ''}<div id="view">${inner}</div></main></div>`;
@@ -1107,13 +1396,21 @@ document.addEventListener('click', async ev => {
     case 'file-dl': downloadFile(d.id, d.name); break;
     case 'file-del': deleteFile(d.id, d.name); break;
     case 'visa-draw': { stopTimer(); const out = await act('practice_visa_interview', { draw_next_question: true, category: S.cat }); if (out?.next_question) { S.question = out.next_question; render(); } break; }
+    case 'sim-toggle': ev.preventDefault(); S.simOpen = !S.simOpen; render(); break;
+    case 'sim-reset': S.sim = null; S.simResult = null; S.simOpen = true; ensureSim(); render(); break;
     case 'export': { try { const data = await api('/api/state/export'); const a2 = document.createElement('a'); a2.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })); a2.download = 'grad-visa-export.json'; a2.click(); } catch (e) { toast(e.message, 'err'); } break; }
-    case 'delete-data': if (confirm('Erase ALL your schools, drafts, documents, tasks, visa practice and preferences? This cannot be undone.')) { try { await api('/api/account/data', { method: 'DELETE' }); S.wizardDismissed = false; S.question = null; await pull({ silent: true, force: true }); await loadAll(); toast('Your data was erased'); } catch (e) { toast(e.message, 'err'); } } break;
+    case 'delete-data': if (confirm('Erase ALL your schools, drafts, documents, tasks, visa practice and preferences? This cannot be undone.')) { try { await api('/api/account/data', { method: 'DELETE' }); S.wizardDismissed = false; S.question = null; S.sim = null; S.simResult = null; await pull({ silent: true, force: true }); await loadAll(); toast('Your data was erased'); } catch (e) { toast(e.message, 'err'); } } break;
   }
 });
-document.addEventListener('input', ev => { const el = ev.target; if (el.dataset.bind && S.wizard) S.wizard.data[el.dataset.bind] = el.value; });
+document.addEventListener('input', ev => {
+  const el = ev.target;
+  if (el.dataset.bind && S.wizard) S.wizard.data[el.dataset.bind] = el.value;
+  if (el.dataset.sim) { ensureSim()[el.dataset.sim] = el.value; }
+});
 document.addEventListener('change', ev => {
   const el = ev.target;
+  if (el.dataset.bindVal && S.wizard) { S.wizard.data[el.dataset.bindVal] = el.value; return; }
+  if (el.dataset.simVal) { ensureSim()[el.dataset.simVal] = el.value; return; }
   if (el.dataset.bindSelect && S.wizard) {
     const f = el.dataset.bindSelect;
     S.wizard.custom = S.wizard.custom || {};
@@ -1175,6 +1472,25 @@ document.addEventListener('submit', async ev => {
   if (k === 'save-draft') await act('manage_communications', { edit_drafts: [{ id, recipient_name: v.recipient_name, subject: v.subject, body: v.body, attachment_reminder: v.attachment_reminder }] }, 'Saved — approval reset so you can re-review');
   if (k === 'log-reply') await act('manage_communications', { log_replies: [{ sender_name: v.sender_name, sentiment: v.sentiment, summary: v.summary, next_step: v.next_step || '' }] }, 'Reply logged');
   if (k === 'save-visa') { const q = S.question; if (!q) return; await act('practice_visa_interview', { save_answers: [{ category: q.category, question: q.question, user_answer: v.user_answer, readiness_score: S.score }], draw_next_question: false }, 'Answer saved'); stopTimer(); S.question = null; render(); }
+  if (k === 'vp-simulate') {
+    const sim = ensureSim();
+    const overrides = {};
+    if (String(sim.gpa_or_percentage || '').trim()) overrides.gpa_or_percentage = sim.gpa_or_percentage.trim();
+    if (String(sim.test_scores_summary || '').trim()) overrides.test_scores_summary = sim.test_scores_summary.trim();
+    if (sim.funding_source) overrides.funding_source = sim.funding_source;
+    const b = toOptInt(sim.annual_budget_usd); if (b !== null) overrides.annual_budget_usd = b;
+    const stp = toOptInt(sim.expected_stipend_monthly_usd); if (stp !== null) overrides.expected_stipend_monthly_usd = stp;
+    if (sim.housing_provided) overrides.housing_provided = sim.housing_provided;
+    const dur = toOptInt(sim.internship_duration_months); if (dur !== null && dur >= 1) overrides.internship_duration_months = dur;
+    if (sim.university_tier) overrides.university_tier = sim.university_tier;
+    const dr = toOptInt(sim.docs_ready_pct); if (dr !== null) overrides.docs_ready_pct = Math.min(100, Math.max(0, dr));
+    S.simBusy = true; S.simOpen = true; render();
+    try {
+      S.simResult = await api('/api/visa-probability/simulate', { method: 'POST', body: overrides });
+      toast('Simulation updated (saved data unchanged)');
+    } catch (e) { toast(e.message, 'err'); }
+    S.simBusy = false; render();
+  }
 });
 
 /* ================= boot ================= */

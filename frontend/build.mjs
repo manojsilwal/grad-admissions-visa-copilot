@@ -232,6 +232,20 @@ const html = `<!DOCTYPE html>
     table.cmp th { text-align: left; padding: 9px 11px; font-size: 10px; font-weight: 800; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--border); }
     table.cmp td { padding: 9px 11px; border-bottom: 1px solid var(--border); }
     table.cmp tr.cmp-row { cursor: pointer; } table.cmp tr.cmp-row:hover { background: var(--surface2); }
+    .vp-mini { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; border-left: 4px solid var(--brand); }
+    .vp-ring { position: relative; width: 54px; height: 54px; flex: none; } .vp-ring svg { transform: rotate(-90deg); display: block; }
+    .vp-ring .num { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 800; font-size: 13.5px; }
+    .vp-bars { display: grid; gap: 6px; margin-top: 8px; }
+    .vp-frow { display: grid; gap: 2px; font-size: 11px; }
+    .vp-fhead { display: flex; justify-content: space-between; gap: 6px; }
+    .vp-fbar { height: 6px; border-radius: 99px; background: var(--surface2); overflow: hidden; }
+    .vp-fbar > i { display: block; height: 100%; border-radius: 99px; }
+    .vp-fbar > i.ok { background: var(--ok); } .vp-fbar > i.warn { background: var(--warn); } .vp-fbar > i.bad { background: var(--bad); }
+    .fin-mini { display: grid; gap: 7px; grid-template-columns: repeat(auto-fit, minmax(105px, 1fr)); margin-top: 10px; }
+    .fin-tile { background: var(--surface2); border-radius: 10px; padding: 7px 9px; }
+    .fin-tile .k { font-size: 9.5px; font-weight: 700; text-transform: uppercase; color: var(--muted); }
+    .fin-tile .v { font-size: 14px; font-weight: 800; margin-top: 1px; }
+    .fin-tile .v.ok { color: var(--ok); } .fin-tile .v.bad { color: var(--bad); }
     @media (max-width: 680px) { .hero { grid-template-columns: 1fr; } .ring { margin: 0 auto; } .split { grid-template-columns: 1fr; } .doc-shell { grid-template-columns: 1fr; } .doc-rail { display: flex; overflow-x: auto; gap: 4px; } .doc-rail-label, .doc-rail-sep { display: none; } .doc-nav { width: auto; flex: none; } }
   </style>
 </head>
