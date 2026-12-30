@@ -26,16 +26,40 @@ def _map_readiness(value: str | None, default_status: str, default_note: str) ->
 def classify_subject(program: str, major: str = "", level: str = "graduate") -> dict[str, Any]:
     """Classify target program + major into a subject group and default test type."""
     text = f"{program} {major}".strip().lower()
-    is_ug = (level or "graduate").strip().lower() == "undergraduate"
+    norm_level = (level or "graduate").strip().lower()
+    is_ug = norm_level == "undergraduate"
+    is_intern = norm_level == "internship"
 
     def _pack(key: str, label: str, grad_test: str = "GRE") -> dict[str, Any]:
+        if is_intern:
+            test_type = "English Oral / IELTS"
+        elif is_ug:
+            test_type = "SAT/ACT"
+        else:
+            test_type = grad_test
         return {
             "key": key,
             "label": label,
-            "test_type": "SAT/ACT" if is_ug else grad_test,
+            "test_type": test_type,
         }
 
     # Check most specific fields first to avoid substring collisions.
+    if any(
+        kw in text
+        for kw in (
+            "hotel",
+            "hospitality",
+            "culinary",
+            "tourism",
+            "resort",
+            "f&b",
+            "food & beverage",
+            "front office",
+            "event management",
+            "lodging",
+        )
+    ):
+        return _pack("hospitality_hotel", "Hospitality & Hotel Management", "GRE")
     if any(
         kw in text
         for kw in (
@@ -312,10 +336,130 @@ def build_core_documents(
     readiness: dict[str, str] | None = None,
 ) -> list[dict[str, Any]]:
     """Build shared core (university_id=None) admissions & visa documents for the user's subject."""
-    is_ug = (level or "graduate").strip().lower() == "undergraduate"
+    norm_level = (level or "graduate").strip().lower()
+    is_ug = norm_level == "undergraduate"
+    is_intern = norm_level == "internship"
     subj = classify_subject(program, major, level)
     subj_key = subj["key"]
     rd = readiness or {}
+
+    if is_intern:
+        return [
+            # Shared Admissions / Application Packet (6 items)
+            {
+                "title": "Enrollment Verification & NOC (Pre-Graduation)",
+                "bucket": "admissions",
+                "status": "in_progress",
+                "notes": "Official registrar letter confirming active student status, remaining semesters, and No Objection Certificate (NOC) for U.S. J-1 internship.",
+                "requirement_level": "required",
+                "category": "academic",
+            },
+            {
+                "title": "Hospitality/Field CV & Portfolio",
+                "bucket": "admissions",
+                "status": "in_progress",
+                "notes": "1–2 page CV highlighting practical rotations, customer service/lab skills, certifications, and supervisor details.",
+                "requirement_level": "required",
+                "category": "portfolio",
+            },
+            {
+                "title": "Academic Transcripts (Current Semester)",
+                "bucket": "admissions",
+                "status": "ready",
+                "notes": "Latest unofficial university transcript PDF covering completed semesters to date.",
+                "requirement_level": "required",
+                "category": "academic",
+            },
+            {
+                "title": "English Screening / Sponsor Oral Interview",
+                "bucket": "admissions",
+                "status": "in_progress",
+                "notes": "Most J-1 sponsors assess spoken English via live video interview or IELTS/Duolingo score.",
+                "requirement_level": "required",
+                "category": "english",
+            },
+            {
+                "title": "2 Academic / Work References",
+                "bucket": "admissions",
+                "status": "missing",
+                "notes": "Contact info & brief recommendation from faculty advisor or internship/hotel supervisor.",
+                "requirement_level": "required",
+                "category": "academic",
+            },
+            {
+                "title": "Training Rotation Preferences (Department / Role)",
+                "bucket": "admissions",
+                "status": "in_progress",
+                "notes": "Rank preferred departments (e.g., Front Office, F&B, Culinary, Rooms Division, Operations) for DS-7002.",
+                "requirement_level": "optional",
+                "category": "academic",
+            },
+            # J-1 Visa Packet (8 items)
+            {
+                "title": "Signed Internship Offer / Host Agreement",
+                "bucket": "visa",
+                "status": "missing",
+                "notes": "Signed offer showing training dates, weekly hours (32+ hrs/week), stipend/wage, and housing terms.",
+                "requirement_level": "required",
+                "category": "visa",
+            },
+            {
+                "title": "Form DS-7002 (Training/Internship Placement Plan)",
+                "bucket": "visa",
+                "status": "missing",
+                "notes": "Signed by intern, host supervisor, and J-1 sponsor — details phased training rotations and learning objectives.",
+                "requirement_level": "required",
+                "category": "visa",
+            },
+            {
+                "title": "Form DS-2019 (Issued by J-1 Sponsor)",
+                "bucket": "visa",
+                "status": "missing",
+                "notes": "Original Certificate of Eligibility for J-1 status. Verify spelling, DOB, program dates, and SEVIS ID.",
+                "requirement_level": "required",
+                "category": "visa",
+            },
+            {
+                "title": "J-1 SEVIS I-901 Fee Receipt ($220)",
+                "bucket": "visa",
+                "status": "missing",
+                "notes": "Pay $220 J-1 SEVIS I-901 fee at fmjfee.com and print receipt for the consular interview.",
+                "requirement_level": "required",
+                "category": "visa",
+            },
+            {
+                "title": "DS-160 Confirmation Page",
+                "bucket": "visa",
+                "status": "missing",
+                "notes": "Complete DS-160 for J-1 category and print barcode confirmation page.",
+                "requirement_level": "required",
+                "category": "visa",
+            },
+            {
+                "title": "Valid Passport (6+ Months Validity)",
+                "bucket": "visa",
+                "status": "ready",
+                "notes": "Confirm passport stays valid 6+ months beyond your planned U.S. J-1 program end date.",
+                "requirement_level": "required",
+                "category": "visa",
+            },
+            {
+                "title": "Sponsor Fee & Initial Living Funds Buffer",
+                "bucket": "visa",
+                "status": "missing",
+                "notes": "Document liquid buffer for sponsor fee, SEVIS ($220), MRV ($185), flights, and first month deposit.",
+                "requirement_level": "required",
+                "category": "financial",
+            },
+            {
+                "title": "Home Ties & Return-to-Complete-Degree Proof",
+                "bucket": "visa",
+                "status": "in_progress",
+                "notes": "Keep enrollment proof, remaining credit schedule, and NOC showing you will return to finish your degree.",
+                "requirement_level": "required",
+                "category": "visa",
+            },
+        ]
 
     if is_ug:
         docs: list[dict[str, Any]] = [
@@ -821,6 +965,144 @@ def _lookup_school_policy(university_name: str) -> dict[str, Any] | None:
     return None
 
 
+_HOST_SPONSOR_POLICIES: list[tuple[tuple[str, ...], dict[str, Any]]] = [
+    (
+        ("marriott",),
+        {
+            "eng": ("required", "Fluent spoken English (interview with property HR + J-1 sponsor oral check)."),
+            "route": ("required", "Self-arranged offer accepted via HRC International, CIEE, or Alliance Abroad for DS-7002/DS-2019."),
+            "fin": ("required", "Typically paid hourly stipend + meals on shift; housing varies by resort/city property."),
+            "rot": ("required", "Rooms Division, Front Office, or F&B rotational DS-7002 plan + standard hospitality background check."),
+        },
+    ),
+    (
+        ("hilton",),
+        {
+            "eng": ("required", "Conversational-to-fluent English screened via video interview (IELTS 6.0+ helpful)."),
+            "route": ("required", "Direct hotel offer + self-arranged J-1 sponsor saves $1,200–$2,000 vs full placement."),
+            "fin": ("required", "Confirm hourly pay, shift meals, and whether property offers subsidized staff housing."),
+            "rot": ("required", "Front Office / F&B / Banquet rotations outlined on DS-7002 + pre-arrival onboarding check."),
+        },
+    ),
+    (
+        ("hyatt",),
+        {
+            "eng": ("required", "Live HR + J-1 sponsor oral English screening; clear guest-facing communication expected."),
+            "route": ("required", "Accepts designated J-1 sponsors (HRC, Alliance Abroad, InterExchange) for DS-2019 sponsorship."),
+            "fin": ("required", "Check paid wage against local rent; several resort properties provide reduced-rate housing."),
+            "rot": ("required", "Structured rotational training plan (Culinary, F&B, or Guest Services) + background screening."),
+        },
+    ),
+    (
+        ("four seasons",),
+        {
+            "eng": ("required", "Strong luxury-service English required (multi-round video interview + sponsor oral check)."),
+            "route": ("required", "Host issues offer; designated J-1 sponsor processes DS-7002 & DS-2019."),
+            "fin": ("required", "Paid hospitality training with shift meals; verify high-cost-city vs resort housing support."),
+            "rot": ("required", "Luxury guest-service standards, F&B/Rooms rotations, grooming & background check."),
+        },
+    ),
+    (
+        ("ritz-carlton", "ritz carlton"),
+        {
+            "eng": ("required", "High-proficiency spoken English required for luxury guest interaction & service standards."),
+            "route": ("required", "Marriott/Ritz-Carlton property offer paired with self-arranged J-1 sponsor for DS-2019."),
+            "fin": ("required", "Verify paid hourly stipend, tip-pool eligibility, and staff housing availability."),
+            "rot": ("required", "Gold Standards service orientation, rotational DS-7002 sign-off, and background check."),
+        },
+    ),
+    (
+        ("omni",),
+        {
+            "eng": ("required", "Clear spoken English assessed via property interview and sponsor screening."),
+            "route": ("required", "Direct resort HR offer + designated J-1 sponsor for DS-7002 & DS-2019."),
+            "fin": ("required", "Many Omni resorts offer subsidized staff housing + shift meals — verify upfront deposit."),
+            "rot": ("required", "Resort F&B, Culinary, or Front Desk rotations + seasonal background check."),
+        },
+    ),
+    (
+        ("broadmoor",),
+        {
+            "eng": ("required", "Strong guest-facing English evaluated by Broadmoor HR and sponsor oral test."),
+            "route": ("required", "Direct 5-star resort offer paired with approved J-1 sponsor (often self-arranged)."),
+            "fin": ("required", "Known for paid training + employee housing options; verify monthly deduction before signing."),
+            "rot": ("required", "5-Star / Five-Diamond Culinary, F&B, or Rooms rotation plan + background check."),
+        },
+    ),
+    (
+        ("disney",),
+        {
+            "eng": ("required", "Fluent English video interview required for Disney Hospitality / Cultural programs."),
+            "route": ("required", "Verify whether offer falls under J-1 Intern/Trainee or Q-1 Cultural Exchange sponsor rules."),
+            "fin": ("required", "Paid hourly wage with Flamingo Crossings Village housing (deducted weekly from paycheck)."),
+            "rot": ("required", "Structured guest-experience training track + mandatory housing & background clearance."),
+        },
+    ),
+    (
+        ("hrc international",),
+        {
+            "eng": ("required", "Sponsor conducts mandatory English oral assessment (video call); IELTS 6.0+ optional."),
+            "route": ("required", "Supports both Self-Arranged DS-2019 (~$1,750 est.) and Full Placement (~$3,200+ est.)."),
+            "fin": ("required", "Compare self-arranged vs placement sponsor fee + $220 SEVIS + insurance before paying."),
+            "rot": ("required", "Hospitality-focused DS-7002 specialist (Marriott, Hyatt, Ritz-Carlton, Broadmoor networks)."),
+        },
+    ),
+    (
+        ("alliance abroad",),
+        {
+            "eng": ("required", "Sponsor English screening interview required prior to DS-2019 issuance."),
+            "route": ("required", "U.S. Dept. of State designated sponsor offering self-arranged & host-matched J-1 placements."),
+            "fin": ("required", "Request itemized fee sheet (program fee, health insurance, SEVIS $220, refund policy)."),
+            "rot": ("required", "Reviews host site eligibility, supervisor ratio, and rotational DS-7002 compliance."),
+        },
+    ),
+    (
+        ("ciee",),
+        {
+            "eng": ("required", "English proficiency verified via sponsor interview or accepted test score."),
+            "route": ("required", "Well-known J-1 sponsor for self-arranged DS-2019 and select full-placement tracks."),
+            "fin": ("required", "Compare self-arranged sponsor fee + insurance against stipend; check refund terms if visa denied."),
+            "rot": ("required", "Enforces strict DS-7002 training milestones and site-visit compliance checks."),
+        },
+    ),
+    (
+        ("interexchange",),
+        {
+            "eng": ("required", "Video English interview conducted by sponsor coordinator."),
+            "route": ("required", "Cost-competitive J-1 sponsor for self-arranged Intern/Trainee DS-2019 issuance."),
+            "fin": ("required", "Verify transparent self-arranged sponsor fee + required J-1 health insurance coverage."),
+            "rot": ("required", "Confirms host EIN, supervisor credentials, and non-clerical training plan on DS-7002."),
+        },
+    ),
+    (
+        ("intrax",),
+        {
+            "eng": ("required", "Mandatory spoken English check during sponsor onboarding."),
+            "route": ("required", "Designated J-1 Intern/Trainee sponsor accepting self-arranged hospitality & STEM hosts."),
+            "fin": ("required", "Itemize sponsor fee, expedited processing (if any), and housing settlement deposit."),
+            "rot": ("required", "Reviews host safety, structured rotations, and midpoint/final evaluation requirements."),
+        },
+    ),
+    (
+        ("cultural vistas",),
+        {
+            "eng": ("required", "English verification via sponsor interview or official test score."),
+            "route": ("required", "Designated J-1 sponsor strong for business, engineering, architecture, and select hospitality."),
+            "fin": ("required", "Check self-arranged fee tier, insurance inclusions, and visa-denial refund policy."),
+            "rot": ("required", "Detailed DS-7002 competency plan with supervisor sign-off and midpoint check-in."),
+        },
+    ),
+]
+
+
+def _lookup_host_sponsor_policy(name: str) -> dict[str, Any] | None:
+    lower = (name or "").strip().lower()
+    for aliases, policy in _HOST_SPONSOR_POLICIES:
+        if any(alias in lower for alias in aliases):
+            return policy
+    return None
+
+
 def build_university_documents(
     university_name: str,
     program: str,
@@ -829,11 +1111,67 @@ def build_university_documents(
     course_type: str = "either_unsure",
     prior_education: str = "",
 ) -> list[dict[str, Any]]:
-    """Return 4 university-specific + subject-specific requirements for a target school."""
+    """Return 4 university/host-specific + subject-specific requirements."""
     del prior_education  # Reserved for future English-medium degree waiver heuristics.
-    is_ug = (level or "graduate").strip().lower() == "undergraduate"
+    norm_level = (level or "graduate").strip().lower()
+    is_ug = norm_level == "undergraduate"
+    is_intern = norm_level == "internship"
     subj = classify_subject(program, major, level)
     subj_key = subj["key"]
+
+    if is_intern:
+        hs_policy = _lookup_host_sponsor_policy(university_name) or {}
+        eng_req, eng_note = hs_policy.get(
+            "eng",
+            ("required", "Oral English screening with host HR and J-1 sponsor (IELTS 6.0+ helpful)."),
+        )
+        route_req, route_note = hs_policy.get(
+            "route",
+            ("required", "Pair direct host offer with a Dept. of State designated J-1 sponsor for DS-7002 & DS-2019."),
+        )
+        fin_req, fin_note = hs_policy.get(
+            "fin",
+            ("required", "Compare sponsor fee, $220 SEVIS, housing cost, and refund policy against monthly stipend."),
+        )
+        rot_req, rot_note = hs_policy.get(
+            "rot",
+            ("required", f"Confirm {program or 'internship'} training rotation phases and background check requirements."),
+        )
+        return [
+            {
+                "title": "English Screening Policy",
+                "bucket": "admissions",
+                "status": "missing",
+                "notes": f"{university_name}: {eng_note} {VERIFY_NOTE}",
+                "requirement_level": eng_req,
+                "category": "english",
+            },
+            {
+                "title": "DS-7002 / J-1 Sponsor Route",
+                "bucket": "visa",
+                "status": "missing",
+                "notes": f"{university_name}: {route_note} {VERIFY_NOTE}",
+                "requirement_level": route_req,
+                "category": "visa",
+            },
+            {
+                "title": "Upfront Fee & Housing Financial Check",
+                "bucket": "visa",
+                "status": "missing",
+                "notes": f"{university_name}: {fin_note} {VERIFY_NOTE}",
+                "requirement_level": fin_req,
+                "category": "financial",
+            },
+            {
+                "title": "Rotation & Background Check",
+                "bucket": "admissions",
+                "status": "missing",
+                "notes": f"{university_name}: {rot_note} {VERIFY_NOTE}",
+                "requirement_level": rot_req,
+                "category": "academic",
+            },
+        ]
+
     policy = _lookup_school_policy(university_name) or {}
 
     # 1. English Proficiency

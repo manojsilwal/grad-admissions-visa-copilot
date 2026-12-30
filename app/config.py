@@ -33,7 +33,7 @@ def _parse_pem(value: str | None) -> str:
 @dataclass(frozen=True)
 class Settings:
     app_name: str = field(default_factory=lambda: os.getenv("APP_NAME", "Grad & Visa Remote MCP Server"))
-    app_version: str = field(default_factory=lambda: os.getenv("APP_VERSION", "0.7.3"))
+    app_version: str = field(default_factory=lambda: os.getenv("APP_VERSION", "0.8.0"))
     public_base_url: str = field(
         default_factory=lambda: os.getenv("PUBLIC_BASE_URL", "").strip().rstrip("/")
     )

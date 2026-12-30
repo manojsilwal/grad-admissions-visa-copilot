@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "grad-visa-mcp"
-version = "0.7.3"
+version = "0.8.0"
 description = "Multi-user Remote Streamable HTTP MCP Server for Graduate Admissions & F-1 Visa Preparation"
 readme = "README.md"
 requires-python = ">=3.11"
