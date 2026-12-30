@@ -13,7 +13,7 @@ import httpx
 
 logger = logging.getLogger("grad_visa_mcp.discovery")
 
-USER_AGENT = "grad-visa-mcp/0.8.2"
+USER_AGENT = "grad-visa-mcp/0.9.0"
 HTTP_TIMEOUT_SECONDS = 8.0
 DEEPSEEK_TIMEOUT_SECONDS = 25.0
 

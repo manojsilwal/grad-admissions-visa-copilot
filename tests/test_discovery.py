@@ -449,7 +449,7 @@ class TestScanProfessors(unittest.TestCase):
 
 class TestInternshipDiscovery(unittest.TestCase):
     def test_user_agent_and_normalize_level(self) -> None:
-        self.assertEqual(USER_AGENT, "grad-visa-mcp/0.8.2")
+        self.assertEqual(USER_AGENT, "grad-visa-mcp/0.9.0")
         for raw in ("internship", "intern", "j1", "j-1", "hospitality_intern", "trainee", "J-1"):
             self.assertEqual(_normalize_level(raw), "internship")
         self.assertEqual(_normalize_level("undergrad"), "undergraduate")

@@ -476,6 +476,30 @@ def create_app(database_url: str | None = None, settings: Settings | None = None
             body.model_dump(),
         )
 
+    @app.post("/api/chat", tags=["chat"])
+    async def api_chat(
+        request: Request,
+        store: GradVisaStore = Depends(_get_store),
+    ) -> dict[str, Any]:
+        """Prompt-injection-hardened Copilot Chat with live search & tenant session context."""
+        from app.chat import ChatRateLimitError, ChatRequest, run_copilot_chat
+
+        try:
+            raw = await request.json()
+        except Exception:
+            raise HTTPException(status_code=400, detail="Invalid JSON request body.")
+        try:
+            parsed = ChatRequest.model_validate(raw)
+        except ValidationError as exc:
+            raise HTTPException(
+                status_code=422,
+                detail=exc.errors(include_url=False, include_context=False)[:3],
+            ) from exc
+        try:
+            return run_copilot_chat(store, request.state.user_id, parsed)
+        except ChatRateLimitError as exc:
+            raise HTTPException(status_code=429, detail=str(exc)) from exc
+
     @app.post("/api/quickstart/seed", tags=["state"])
     async def api_quickstart_seed(
         request: Request,
