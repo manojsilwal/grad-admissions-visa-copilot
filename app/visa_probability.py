@@ -684,14 +684,35 @@ def compute_visa_probability(
     acad_score = _clamp(acad_score, 0, 20)
 
     # 2. Institution / Host & Sponsor Strength (max 15)
+    override_tier = str(ov.get("university_tier") or "").strip().lower()
     override_inst = ov.get("selected_institution") or ov.get("universities")
-    if isinstance(override_inst, str) and override_inst.strip():
-        inst_names = [override_inst.strip()]
-    elif isinstance(override_inst, list):
-        inst_names = [str(x.get("name") if isinstance(x, dict) else x) for x in override_inst]
+    if override_tier in {"top", "mid", "any", "standard"}:
+        if override_tier == "top":
+            tier, inst_score, inst_detail = (
+                "top",
+                14,
+                "Simulated top-tier host/institution strengthens consular credibility.",
+            )
+        elif override_tier == "mid":
+            tier, inst_score, inst_detail = (
+                "mid",
+                12,
+                "Simulated accredited mid-tier institution / designated J-1 sponsor.",
+            )
+        else:
+            tier, inst_score, inst_detail = (
+                "standard",
+                10,
+                "Simulated standard accredited institution / custom J-1 host.",
+            )
     else:
-        inst_names = [str(u.get("name") or "") for u in unis]
-    tier, inst_score, inst_detail = _institution_tier(inst_names, level)
+        if isinstance(override_inst, str) and override_inst.strip():
+            inst_names = [override_inst.strip()]
+        elif isinstance(override_inst, list):
+            inst_names = [str(x.get("name") if isinstance(x, dict) else x) for x in override_inst]
+        else:
+            inst_names = [str(u.get("name") or "") for u in unis]
+        tier, inst_score, inst_detail = _institution_tier(inst_names, level)
     if tier == "top":
         strengths.append(inst_detail)
     elif tier == "none":
