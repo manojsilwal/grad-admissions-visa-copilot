@@ -881,6 +881,30 @@ function visaBannerHtml() {
   </div>`;
 }
 
+function heroMetaChips(p) {
+  const chip = (k, v) => `<span class="pill"><span style="opacity:.75;font-weight:500">${esc(k)}:</span> ${esc(v)}</span>`;
+  const out = [
+    chip('Level', levelLabel(p?.application_level)),
+    chip('Route', (ROUTES[p?.application_route] || [p?.application_route || '—'])[0]),
+  ];
+  if (p?.application_level === 'internship') {
+    if (p?.expected_stipend_monthly_usd) out.push(chip('Stipend', `${fmtUsd(p.expected_stipend_monthly_usd)}/mo`));
+  } else if ((p?.eligible_roles || []).length) {
+    const abbr = { 'Research Assistant': 'RA', 'Teaching Assistant': 'TA', 'Graduate Assistant': 'GA' };
+    const seen = new Set();
+    const roles = [];
+    for (const raw of p.eligible_roles) {
+      const cleaned = String(raw || '').replace(/\s*\(.*/, '').trim();
+      if (!cleaned) continue;
+      const short = abbr[cleaned] || cleaned;
+      if (!seen.has(short)) { seen.add(short); roles.push(short); }
+      if (roles.length >= 3) break;
+    }
+    if (roles.length) out.push(chip('Eligible', roles.join(' / ')));
+  }
+  return out.join('');
+}
+
 function homeView() {
   const p = P(), t = T(), tot = S.ws?.overview?.totals || {};
   if (S.ws?.onboarding_required) return `<div class="card hero"><div><h2>Welcome, ${esc(firstName())} 👋</h2><p>Answer a few quick questions and we'll build your personal plan — schools or internship hosts, deadlines, documents and emails.</p>
@@ -892,7 +916,7 @@ function homeView() {
   const intern = p?.application_level === 'internship';
   const vp = S.ws?.visa_probability;
   return `<div class="card hero"><div><h2>Hi ${esc(firstName())}, here's your ${esc(p?.target_term || rec || '')} plan</h2><p>${esc(profilePrior(p))} → <b>${esc(profileTarget(p))}</b></p>
-    <div class="chips"><span class="pill">${levelLabel(p?.application_level)}</span><span class="pill">${esc((ROUTES[p?.application_route] || [p?.application_route || '—'])[0])}</span>${(p?.eligible_roles || []).slice(0, 3).map(r => `<span class="pill">${esc(r.replace(/\s*\(.*/, ''))}</span>`).join('')}</div>
+    <div class="chips">${heroMetaChips(p)}</div>
     <div class="row" style="margin-top:16px"><button class="btn" data-a="nav" data-v="discover">${ic('compass', 'sm')} ${intern ? 'Find hosts & sponsors' : 'Discover schools'}</button><button class="btn ghost" data-a="nav" data-v="setup">${ic('sliders', 'sm')} Edit preferences</button></div></div>
     <div class="ring">${ring(pct)}<div class="num"><div>${pct}%<small>${intern ? 'packet' : 'admissions'}</small></div></div></div></div>
   <div class="kpis">

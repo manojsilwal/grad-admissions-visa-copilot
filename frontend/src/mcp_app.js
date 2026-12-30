@@ -596,6 +596,30 @@ function visaMiniCard(detailed = false) {
   </div>`;
 }
 
+function heroMetaChips(p) {
+  const chip = (k, v) => `<span class="pill"><span style="opacity:.75;font-weight:500">${esc(k)}:</span> ${esc(v)}</span>`;
+  const out = [
+    chip("Level", levelLabel(p?.application_level)),
+    chip("Route", (ROUTES[p?.application_route] || [p?.application_route || "—"])[0]),
+  ];
+  if (p?.application_level === "internship") {
+    if (p?.expected_stipend_monthly_usd) out.push(chip("Stipend", `${fmtUsd(p.expected_stipend_monthly_usd)}/mo`));
+  } else if ((p?.eligible_roles || []).length) {
+    const abbr = { "Research Assistant": "RA", "Teaching Assistant": "TA", "Graduate Assistant": "GA" };
+    const seen = new Set();
+    const roles = [];
+    for (const raw of p.eligible_roles) {
+      const cleaned = String(raw || "").replace(/\s*\(.*/, "").trim();
+      if (!cleaned) continue;
+      const short = abbr[cleaned] || cleaned;
+      if (!seen.has(short)) { seen.add(short); roles.push(short); }
+      if (roles.length >= 3) break;
+    }
+    if (roles.length) out.push(chip("Eligible", roles.join(" / ")));
+  }
+  return out.join("");
+}
+
 function homeView() {
   const p = P();
   const t = T();
@@ -612,7 +636,7 @@ function homeView() {
   const review = t.email_drafts.filter((d) => d.status === "draft").slice(0, 3);
   return `<div class="card hero">
     <div><h2>Your ${esc(p?.target_term || "")} plan</h2><p>${esc(profilePrior(p))} → <b>${esc(profileTarget(p))}</b></p>
-      <div class="chips" style="margin-top:9px"><span class="pill">${levelLabel(p?.application_level)}</span><span class="pill">${esc((ROUTES[p?.application_route] || [p?.application_route || "—"])[0])}</span></div>
+      <div class="chips" style="margin-top:9px">${heroMetaChips(p)}</div>
       <div class="row" style="margin-top:11px"><button type="button" class="btn" data-a="nav" data-v="discover">${ic("compass", "sm")} ${intern ? "Hosts & Sponsors" : "Discover"}</button><button type="button" class="btn ghost" data-a="nav" data-v="docs">${ic("file", "sm")} Documents</button><button type="button" class="btn ghost" data-a="nav" data-v="setup">${ic("sliders", "sm")} Preferences</button></div></div>
     <div class="ring">${ring(pct)}<div class="num"><div>${pct}%<small>${intern ? "packet" : "admissions"}</small></div></div></div></div>
   <div class="kpis">
