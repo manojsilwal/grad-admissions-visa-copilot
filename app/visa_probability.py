@@ -781,41 +781,38 @@ def compute_visa_probability(
     else:
         _, fin_breakdown, _, _, _ = _compute_degree_financials(prof, ov, level, tier)
 
-    # 5. Home Ties & Mock Interview Practice (raw max 15, rescaled to 20)
+    # 5. Interview Preparation Steps (tracked separately — NOT factored into visa probability score)
     home_ties = str(
         ov.get("home_ties_summary") if "home_ties_summary" in ov else prof.get("home_ties_summary") or ""
     ).strip()
     ht_lower = home_ties.lower()
-
-    ties_pts = 0
-    if home_ties:
-        ties_pts = 6
-        strong_markers = (
-            "return",
-            "graduate",
-            "graduation",
-            "final year",
-            "degree",
-            "family business",
-            "job offer",
-            "career",
-            "property",
-            "enrollment",
-            "noc",
-            "semester",
-            "bachelor",
-        )
-        if len(home_ties) >= 40 and any(k in ht_lower for k in strong_markers):
-            ties_pts = 9
-            strengths.append("Clear home-country ties documented for 214(b) review.")
-        elif any(k in ht_lower for k in strong_markers):
-            ties_pts = 8
+    strong_markers = (
+        "return",
+        "graduate",
+        "graduation",
+        "final year",
+        "degree",
+        "family business",
+        "job offer",
+        "career",
+        "property",
+        "enrollment",
+        "noc",
+        "semester",
+        "bachelor",
+    )
+    if home_ties and (len(home_ties) >= 25 or any(k in ht_lower for k in strong_markers)):
+        ht_step_status = "done"
+        ht_step_detail = f"Documented: {home_ties[:110]}{'…' if len(home_ties) > 110 else ''}"
+    elif home_ties:
+        ht_step_status = "in_progress"
+        ht_step_detail = "Draft saved — expand to 1–2 sentences covering your concrete return plan."
     else:
-        risks.append("No home-country ties summary written yet (critical for 214(b) approval).")
-        actions.append(
+        ht_step_status = "pending"
+        ht_step_detail = (
             "Write a 1–2 sentence return-to-complete-degree plan (NOC, remaining semesters, career goals)."
             if level == "internship"
-            else "Document concrete home-country career/family ties in Setup."
+            else "Add concrete home-country career, family, or academic ties in Preferences."
         )
 
     ov_sessions = _parse_int_opt(ov.get("visa_qa_sessions"))
@@ -835,59 +832,71 @@ def compute_visa_probability(
         avg_r = 0.0
 
     if s_count >= 3 and avg_r >= 4.0:
-        prac_pts = 6
-    elif s_count >= 2 and avg_r >= 3.5:
-        prac_pts = 5
+        mock_step_status = "done"
+        mock_step_detail = f"Completed {s_count} session(s), avg readiness {avg_r:.1f}/5."
     elif s_count >= 1:
-        prac_pts = 3 if avg_r >= 3.0 else 2
+        mock_step_status = "in_progress"
+        mock_step_detail = f"{s_count}/3 sessions completed (avg {avg_r:.1f}/5). Aim for 3+ sessions averaging 4/5+."
     else:
-        prac_pts = 0
-        actions.append("Complete at least 3 timed mock visa Q&As (30–45 seconds each).")
+        mock_step_status = "pending"
+        mock_step_detail = "Complete at least 3 timed mock visa Q&As (30–45 seconds each)."
 
-    ht_score = _clamp(ties_pts + prac_pts, 0, 15)
-    ht_detail = (
-        f"Home ties: {'documented' if home_ties else 'missing'}. "
-        f"Mock practice: {s_count} session(s)"
-        + (f", avg {avg_r:.1f}/5." if s_count > 0 else ".")
-    )
+    if ht_step_status == "done" and mock_step_status == "done":
+        story_step_status = "done"
+    elif ht_step_status != "pending" or mock_step_status != "pending":
+        story_step_status = "in_progress"
+    else:
+        story_step_status = "pending"
 
-    acad_scaled = _clamp(round(acad_score * 30 / 20), 0, 30)
-    inst_scaled = _clamp(round(inst_score * 25 / 15), 0, 25)
-    test_scaled = _clamp(round(test_score * 25 / 15), 0, 25)
-    ht_scaled = _clamp(round(ht_score * 20 / 15), 0, 20)
+    interview_prep_steps = [
+        {
+            "key": "home_ties",
+            "title": "Define Your Home Ties (Section 214(b) Return Plan)",
+            "status": ht_step_status,
+            "detail": ht_step_detail,
+        },
+        {
+            "key": "mock_practice",
+            "title": "Complete 3+ Timed Mock Interviews (30–45s)",
+            "status": mock_step_status,
+            "detail": mock_step_detail,
+        },
+        {
+            "key": "story_review",
+            "title": "Polish Your 30-Second Core Interview Story",
+            "status": story_step_status,
+            "detail": "Prepare crisp 30-second answers for: Why this program/host? Why return home afterward? Who funds your stay?",
+        },
+    ]
+
+    acad_scaled = _clamp(round(acad_score * 40 / 20), 0, 40)
+    inst_scaled = _clamp(round(inst_score * 30 / 15), 0, 30)
+    test_scaled = _clamp(round(test_score * 30 / 15), 0, 30)
 
     factors = [
         {
             "key": "academic_fit",
             "label": "Academic & Training Fit",
             "score": acad_scaled,
-            "max_score": 30,
-            "status": _status_for(acad_scaled, 30),
+            "max_score": 40,
+            "status": _status_for(acad_scaled, 40),
             "detail": acad_detail,
         },
         {
             "key": "institution_strength",
             "label": "Host / Sponsor Strength" if level == "internship" else "Institution Strength",
             "score": inst_scaled,
-            "max_score": 25,
-            "status": _status_for(inst_scaled, 25),
+            "max_score": 30,
+            "status": _status_for(inst_scaled, 30),
             "detail": inst_detail,
         },
         {
             "key": "test_english",
             "label": "English Screening" if level == "internship" else "English & Standardized Tests",
             "score": test_scaled,
-            "max_score": 25,
-            "status": _status_for(test_scaled, 25),
+            "max_score": 30,
+            "status": _status_for(test_scaled, 30),
             "detail": test_detail,
-        },
-        {
-            "key": "home_ties_practice",
-            "label": "Home Ties & Mock Practice",
-            "score": ht_scaled,
-            "max_score": 20,
-            "status": _status_for(ht_scaled, 20),
-            "detail": ht_detail,
         },
     ]
 
@@ -913,6 +922,7 @@ def compute_visa_probability(
         "strengths": _dedupe(strengths)[:5],
         "risks": _dedupe(risks)[:5],
         "action_items": _dedupe(actions)[:5],
+        "interview_prep_steps": interview_prep_steps,
         "financial_breakdown": fin_breakdown,
         "disclaimer": DISCLAIMER,
     }

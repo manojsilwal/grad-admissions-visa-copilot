@@ -166,16 +166,39 @@ class TestInternshipAndVisaProbability(unittest.TestCase):
         self.assertEqual(good["financial_breakdown"]["affordability_verdict"], "Self-Sustaining")
         self.assertEqual(bad["financial_breakdown"]["affordability_verdict"], "Too Expensive — Seek Paid + Housing Host")
         self.assertGreater(bad["financial_breakdown"]["upfront_cost_usd"], good["financial_breakdown"]["upfront_cost_usd"])
-        # Financials & Document Readiness are NOT factored into the visa approval probability score
+        # Financials, Document Readiness, Home Ties & Mock Practice are NOT factored into the visa approval probability score
         self.assertEqual(good["probability_pct"], bad["probability_pct"])
         self.assertEqual(
             {f["key"] for f in good["factors"]},
-            {"academic_fit", "institution_strength", "test_english", "home_ties_practice"},
+            {"academic_fit", "institution_strength", "test_english"},
+        )
+        self.assertEqual(
+            [f["max_score"] for f in good["factors"]],
+            [40, 30, 30],
         )
         self.assertEqual(sum(f["max_score"] for f in good["factors"]), 100)
         docs_low = compute_visa_probability(base_ws, overrides={"docs_ready_pct": 0})
         docs_high = compute_visa_probability(base_ws, overrides={"docs_ready_pct": 100})
         self.assertEqual(docs_low["probability_pct"], docs_high["probability_pct"])
+        ht_none = compute_visa_probability(base_ws, overrides={"home_ties_summary": "", "visa_qa_sessions": 0})
+        ht_done = compute_visa_probability(
+            base_ws,
+            overrides={
+                "home_ties_summary": "Returning with NOC to complete my final semester and graduate.",
+                "visa_qa_sessions": 3,
+                "visa_avg_readiness": 4.5,
+            },
+        )
+        self.assertEqual(ht_none["probability_pct"], ht_done["probability_pct"])
+        self.assertEqual(
+            [s["key"] for s in ht_none["interview_prep_steps"]],
+            ["home_ties", "mock_practice", "story_review"],
+        )
+        self.assertEqual(ht_none["interview_prep_steps"][0]["status"], "pending")
+        self.assertEqual(ht_none["interview_prep_steps"][1]["status"], "pending")
+        self.assertEqual(ht_done["interview_prep_steps"][0]["status"], "done")
+        self.assertEqual(ht_done["interview_prep_steps"][1]["status"], "done")
+        self.assertEqual(ht_done["interview_prep_steps"][2]["status"], "done")
 
     def test_degree_visa_probability_strong_vs_weak(self) -> None:
         strong_ws = {
@@ -219,7 +242,7 @@ class TestInternshipAndVisaProbability(unittest.TestCase):
         self.assertGreater(strong["probability_pct"], weak["probability_pct"] + 30)
         self.assertEqual(
             {f["key"] for f in strong["factors"]},
-            {"academic_fit", "institution_strength", "test_english", "home_ties_practice"},
+            {"academic_fit", "institution_strength", "test_english"},
         )
         self.assertEqual(sum(f["max_score"] for f in strong["factors"]), 100)
 
@@ -259,6 +282,8 @@ class TestInternshipAndVisaProbability(unittest.TestCase):
         sim = client.post(
             "/api/visa-probability/simulate",
             json={
+                "gpa_or_percentage": "3.9/4.0",
+                "test_scores_summary": "IELTS 8.0",
                 "expected_stipend_monthly_usd": 2300,
                 "housing_provided": "included",
                 "annual_budget_usd": 5000,
@@ -269,6 +294,7 @@ class TestInternshipAndVisaProbability(unittest.TestCase):
         sim_json = sim.json()
         self.assertEqual(sim_json["financial_breakdown"]["affordability_verdict"], "Self-Sustaining")
         self.assertGreater(sim_json["probability_pct"], base_json["probability_pct"])
+        self.assertEqual(sim_json["interview_prep_steps"][0]["status"], "done")
 
         # Verify DB was NOT mutated by simulate
         after = client.get("/api/visa-probability").json()

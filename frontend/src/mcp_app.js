@@ -838,6 +838,23 @@ function startTimer() {
   };
   render();
 }
+function interviewPrepStepsHtml() {
+  const steps = S.ws?.visa_probability?.interview_prep_steps || [];
+  if (!steps.length) return "";
+  const doneCount = steps.filter((s) => s.status === "done").length;
+  const stTone = (s) => (s === "done" ? "ok" : s === "in_progress" ? "warn" : "info");
+  const stLabel = (s) => (s === "done" ? "Ready" : s === "in_progress" ? "In progress" : "Pending");
+  const actBtn = (k) =>
+    k === "home_ties"
+      ? `<button type="button" class="btn ghost sm" data-a="wiz-start" data-step="3">${ic("edit", "sm")} Edit Home Ties</button>`
+      : k === "mock_practice"
+        ? `<button type="button" class="btn ghost sm" data-a="visa-draw">${ic("play", "sm")} Practice now</button>`
+        : "";
+  return `<div class="card" style="margin-bottom:12px">
+    <div class="card-h">${ic("tasks")}<h2>Visa Interview Preparation Steps</h2><span class="spacer"></span><span class="pill ${doneCount === steps.length ? "ok" : "brand"}">${doneCount} / ${steps.length} steps ready</span></div>
+    ${steps.map((s, idx) => `<div class="item" style="align-items:flex-start"><span class="ico" style="width:26px;height:26px;font-weight:800">${s.status === "done" ? ic("check", "sm") : idx + 1}</span><div class="grow"><div class="t">${esc(s.title)}</div><div class="s">${esc(s.detail)}</div></div><div class="row" style="gap:6px">${actBtn(s.key)}<span class="pill ${stTone(s.status)}">${stLabel(s.status)}</span></div></div>`).join("")}
+  </div>`;
+}
 function visaView() {
   const q = S.question;
   const ses = T().visa_qa_sessions;
@@ -845,7 +862,7 @@ function visaView() {
   const left = S.timer ? S.timer.left : 45;
   const c = 2 * Math.PI * 42;
   const intern = level() === "internship";
-  return `${visaMiniCard(true)}<div class="card"><div class="card-h">${ic("plane")}<h2>${intern ? "J-1 mock interview" : "F-1 mock interview"}</h2></div><div class="chips" style="margin-bottom:10px">${cats.map(([v, l]) => `<button type="button" class="chip ${S.cat === v ? "on" : ""}" data-a="visa-cat" data-val="${v}">${l}</button>`).join("")}</div>
+  return `${visaMiniCard(true)}${interviewPrepStepsHtml()}<div class="card"><div class="card-h">${ic("plane")}<h2>${intern ? "J-1 mock interview" : "F-1 mock interview"}</h2></div><div class="chips" style="margin-bottom:10px">${cats.map(([v, l]) => `<button type="button" class="chip ${S.cat === v ? "on" : ""}" data-a="visa-cat" data-val="${v}">${l}</button>`).join("")}</div>
     ${q ? `<div class="qcard"><span class="pill brand">${esc(q.category.replace("_", " "))}</span><div class="q">${esc(q.question)}</div><div class="small muted">${esc(q.coaching_tip || "")}</div></div>
       <div class="row mt" style="align-items:flex-start;gap:14px"><div class="timer"><svg width="96" height="96"><circle cx="48" cy="48" r="42" fill="none" stroke="var(--surface2)" stroke-width="8"/><circle id="tring" cx="48" cy="48" r="42" fill="none" stroke="${left <= 15 ? "var(--warn)" : "var(--brand)"}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - left / 45)}"/></svg><div class="tn" id="tnum">${left}s</div></div>
       <form data-form="save-visa" style="flex:1;min-width:220px;display:grid;gap:9px"><label class="f">Your answer (30–45s)<textarea name="user_answer" required placeholder="Speak it out loud, then summarize…"></textarea></label>

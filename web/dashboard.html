@@ -1224,7 +1224,6 @@ function ensureSim() {
     housing_provided: p.housing_provided || '',
     internship_duration_months: p.internship_duration_months ?? (level() === 'internship' ? 12 : ''),
     university_tier: '',
-    home_ties_summary: p.home_ties_summary || '',
   };
   return S.sim;
 }
@@ -1308,7 +1307,6 @@ function visaProbabilityCardHtml() {
           <label class="f">Housing<select data-sim-val="housing_provided">${HOUSING_OPTIONS.map(([v, l]) => `<option value="${esc(v)}" ${sim.housing_provided === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
           <label class="f">Duration (months)<input type="number" min="1" max="24" data-sim="internship_duration_months" value="${esc(sim.internship_duration_months)}" placeholder="12" /></label>
           <label class="f">University tier<select data-sim-val="university_tier"><option value="" ${!sim.university_tier ? 'selected' : ''}>Auto (from list)</option><option value="top" ${sim.university_tier === 'top' ? 'selected' : ''}>Top / Tier-1</option><option value="mid" ${sim.university_tier === 'mid' ? 'selected' : ''}>Mid / Solid</option><option value="any" ${sim.university_tier === 'any' ? 'selected' : ''}>General / Any</option></select></label>
-          <label class="f">Home ties summary<input data-sim="home_ties_summary" value="${esc(sim.home_ties_summary)}" placeholder="e.g. Returning after degree / family ties" /></label>
         </div>
         <div class="row">
           <button class="btn sm" ${S.simBusy ? 'disabled' : ''}>${ic('sparkles', 'sm')} ${S.simBusy ? 'Simulating…' : 'Simulate'}</button>
@@ -1320,11 +1318,27 @@ function visaProbabilityCardHtml() {
     <div class="vp-disclaimer">${esc(vp.disclaimer || 'Heuristic readiness estimate based on consular 214(b) factors — not an official U.S. Embassy decision.')}</div>
   </div>`;
 }
+function interviewPrepStepsHtml() {
+  const steps = S.ws?.visa_probability?.interview_prep_steps || [];
+  if (!steps.length) return '';
+  const doneCount = steps.filter(s => s.status === 'done').length;
+  const stTone = s => s === 'done' ? 'ok' : s === 'in_progress' ? 'warn' : 'info';
+  const stLabel = s => s === 'done' ? 'Ready' : s === 'in_progress' ? 'In progress' : 'Pending';
+  const actBtn = k => k === 'home_ties'
+    ? `<button type="button" class="btn ghost sm" data-a="wiz-start" data-step="3">${ic('edit', 'sm')} Edit Home Ties</button>`
+    : k === 'mock_practice'
+      ? `<button type="button" class="btn ghost sm" data-a="visa-draw">${ic('play', 'sm')} Practice now</button>`
+      : '';
+  return `<div class="card" style="margin-bottom:16px">
+    <div class="card-h">${ic('tasks')}<h2>Visa Interview Preparation Steps</h2><span class="spacer"></span><span class="pill ${doneCount === steps.length ? 'ok' : 'brand'}">${doneCount} / ${steps.length} steps ready</span></div>
+    ${steps.map((s, idx) => `<div class="item" style="align-items:flex-start"><span class="ico" style="width:28px;height:28px;font-weight:800">${s.status === 'done' ? ic('check', 'sm') : idx + 1}</span><div class="grow"><div class="t">${esc(s.title)}</div><div class="s">${esc(s.detail)}</div></div><div class="row" style="gap:8px;flex-wrap:nowrap">${actBtn(s.key)}<span class="pill ${stTone(s.status)}">${stLabel(s.status)}</span></div></div>`).join('')}
+  </div>`;
+}
 function visaView() {
   const q = S.question, ses = T().visa_qa_sessions; const cats = [['program_fit', 'Program fit'], ['funding', 'Funding'], ['home_ties', 'Home ties'], ['academic_history', 'Academics'], ['general', 'General']];
   const tm = S.timer; const left = tm ? tm.left : 45; const c = 2 * Math.PI * 54;
   const intern = level() === 'internship';
-  return `${visaProbabilityCardHtml()}<div class="card"><div class="card-h">${ic('plane')}<h2>${intern ? 'J-1 mock interview' : 'F-1 mock interview'}</h2></div><div class="chips" style="margin-bottom:14px">${cats.map(([v, l]) => `<button class="chip ${S.cat === v ? 'on' : ''}" data-a="visa-cat" data-val="${v}">${l}</button>`).join('')}</div>
+  return `${visaProbabilityCardHtml()}${interviewPrepStepsHtml()}<div class="card"><div class="card-h">${ic('plane')}<h2>${intern ? 'J-1 mock interview' : 'F-1 mock interview'}</h2></div><div class="chips" style="margin-bottom:14px">${cats.map(([v, l]) => `<button class="chip ${S.cat === v ? 'on' : ''}" data-a="visa-cat" data-val="${v}">${l}</button>`).join('')}</div>
     ${q ? `<div class="qcard"><span class="pill brand">${esc(q.category.replace('_', ' '))}</span><div class="q">${esc(q.question)}</div><div class="small muted">${esc(q.coaching_tip || '')}</div></div>
       <div class="row mt" style="align-items:flex-start;gap:20px"><div class="timer"><svg width="120" height="120"><circle cx="60" cy="60" r="54" fill="none" stroke="var(--surface2)" stroke-width="9"/><circle id="tring" cx="60" cy="60" r="54" fill="none" stroke="${left <= 15 ? 'var(--warn)' : 'var(--brand)'}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - left / 45)}"/></svg><div class="tn" id="tnum">${left}s</div></div>
       <form data-form="save-visa" style="flex:1;min-width:260px;display:grid;gap:12px"><label class="f">Your answer (aim for 30–45 seconds)<textarea name="user_answer" required placeholder="Speak it out loud first, then type the gist…"></textarea></label>
@@ -1522,7 +1536,6 @@ document.addEventListener('submit', async ev => {
     if (sim.housing_provided) overrides.housing_provided = sim.housing_provided;
     const dur = toOptInt(sim.internship_duration_months); if (dur !== null && dur >= 1) overrides.internship_duration_months = dur;
     if (sim.university_tier) overrides.university_tier = sim.university_tier;
-    if (String(sim.home_ties_summary || '').trim()) overrides.home_ties_summary = sim.home_ties_summary.trim();
     S.simBusy = true; S.simOpen = true; render();
     try {
       S.simResult = await api('/api/visa-probability/simulate', { method: 'POST', body: overrides });
