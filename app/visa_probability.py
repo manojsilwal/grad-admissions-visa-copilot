@@ -775,44 +775,13 @@ def compute_visa_probability(
             risks.append("Missing English test score lowers readiness confidence.")
             actions.append("Enter your IELTS/TOEFL/Duolingo and GRE/SAT scores (if applicable).")
 
-    # 4. Financials & Affordability (max 25)
+    # 4. Financials & Affordability (informational breakdown only — NOT factored into visa score)
     if level == "internship":
-        fin_score, fin_breakdown, fin_strengths, fin_risks, fin_actions = _compute_internship_financials(
-            prof, ov
-        )
+        _, fin_breakdown, _, _, _ = _compute_internship_financials(prof, ov)
     else:
-        fin_score, fin_breakdown, fin_strengths, fin_risks, fin_actions = _compute_degree_financials(
-            prof, ov, level, tier
-        )
-    strengths.extend(fin_strengths)
-    risks.extend(fin_risks)
-    actions.extend(fin_actions)
+        _, fin_breakdown, _, _, _ = _compute_degree_financials(prof, ov, level, tier)
 
-    # 5. Documents Readiness (max 10)
-    if "docs_ready_pct" in ov and ov["docs_ready_pct"] is not None:
-        docs_pct = max(0.0, min(100.0, float(ov["docs_ready_pct"])))
-        doc_detail = f"Simulated document readiness: {int(round(docs_pct))}%."
-    elif docs:
-        ready_count = sum(1 for d in docs if str(d.get("status")) in {"ready", "submitted"})
-        in_prog = sum(1 for d in docs if str(d.get("status")) == "in_progress")
-        docs_pct = ((ready_count + 0.4 * in_prog) / len(docs)) * 100.0
-        doc_detail = f"{ready_count}/{len(docs)} documents ready/submitted ({in_prog} in progress)."
-    else:
-        docs_pct = 0.0
-        doc_detail = "No documents tracked yet."
-
-    doc_score = _clamp((docs_pct / 100.0) * 10.0, 0, 10)
-    if docs_pct >= 75:
-        strengths.append("Document checklist is well prepared.")
-    elif docs_pct < 40:
-        risks.append("Many required application/visa documents are still missing.")
-        actions.append(
-            "Complete core J-1 docs (NOC, DS-7002, DS-2019, $220 SEVIS) first."
-            if level == "internship"
-            else "Prioritize I-20 financial proof, transcripts, and English score sends."
-        )
-
-    # 6. Home Ties & Mock Interview Practice (max 15)
+    # 5. Home Ties & Mock Interview Practice (raw max 15, rescaled to 20)
     home_ties = str(
         ov.get("home_ties_summary") if "home_ties_summary" in ov else prof.get("home_ties_summary") or ""
     ).strip()
@@ -882,60 +851,42 @@ def compute_visa_probability(
         + (f", avg {avg_r:.1f}/5." if s_count > 0 else ".")
     )
 
+    acad_scaled = _clamp(round(acad_score * 30 / 20), 0, 30)
+    inst_scaled = _clamp(round(inst_score * 25 / 15), 0, 25)
+    test_scaled = _clamp(round(test_score * 25 / 15), 0, 25)
+    ht_scaled = _clamp(round(ht_score * 20 / 15), 0, 20)
+
     factors = [
         {
             "key": "academic_fit",
             "label": "Academic & Training Fit",
-            "score": acad_score,
-            "max_score": 20,
-            "status": _status_for(acad_score, 20),
+            "score": acad_scaled,
+            "max_score": 30,
+            "status": _status_for(acad_scaled, 30),
             "detail": acad_detail,
         },
         {
             "key": "institution_strength",
             "label": "Host / Sponsor Strength" if level == "internship" else "Institution Strength",
-            "score": inst_score,
-            "max_score": 15,
-            "status": _status_for(inst_score, 15),
+            "score": inst_scaled,
+            "max_score": 25,
+            "status": _status_for(inst_scaled, 25),
             "detail": inst_detail,
         },
         {
             "key": "test_english",
             "label": "English Screening" if level == "internship" else "English & Standardized Tests",
-            "score": test_score,
-            "max_score": 15,
-            "status": _status_for(test_score, 15),
-            "detail": test_detail,
-        },
-        {
-            "key": "financials",
-            "label": "Financials & Affordability",
-            "score": fin_score,
+            "score": test_scaled,
             "max_score": 25,
-            "status": _status_for(fin_score, 25),
-            "detail": (
-                f"{fin_breakdown['affordability_verdict']}: "
-                + (
-                    f"net ${fin_breakdown['net_outcome_usd']:,} over {fin_breakdown['duration_months']} mo, upfront ${fin_breakdown['upfront_cost_usd']:,}."
-                    if level == "internship"
-                    else f"budget ${fin_breakdown['available_budget_usd']:,} vs est. ${fin_breakdown['annual_cost_estimate_usd']:,}/yr."
-                )
-            ),
-        },
-        {
-            "key": "documents",
-            "label": "Document Readiness",
-            "score": doc_score,
-            "max_score": 10,
-            "status": _status_for(doc_score, 10),
-            "detail": doc_detail,
+            "status": _status_for(test_scaled, 25),
+            "detail": test_detail,
         },
         {
             "key": "home_ties_practice",
             "label": "Home Ties & Mock Practice",
-            "score": ht_score,
-            "max_score": 15,
-            "status": _status_for(ht_score, 15),
+            "score": ht_scaled,
+            "max_score": 20,
+            "status": _status_for(ht_scaled, 20),
             "detail": ht_detail,
         },
     ]

@@ -874,7 +874,7 @@ function visaBannerHtml() {
   return `<div class="card vp-banner" style="border-left-color:${col}">
     <div class="vp-banner-ring"><svg width="58" height="58"><circle cx="29" cy="29" r="${r}" fill="none" stroke="var(--surface2)" stroke-width="6"/><circle cx="29" cy="29" r="${r}" fill="none" stroke="${col}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - pct / 100)}"/></svg><div class="num" style="color:${col}">${pct}%</div></div>
     <div class="vp-banner-body">
-      <div class="vp-banner-title"><span>Visa Approval Probability</span><span class="pill brand">${esc(vp.visa_type || 'F-1')}</span><span class="pill ${bandTone(vp.band)}">${esc(vp.band || '')}</span>${verdict ? `<span class="pill ${affordTone(verdict)}">${esc(verdict)}</span>` : ''}</div>
+      <div class="vp-banner-title"><span>Visa Approval Probability</span><span class="pill brand">${esc(vp.visa_type || 'F-1')}</span><span class="pill ${bandTone(vp.band)}">${esc(vp.band || '')}</span></div>
       <div class="small muted">${esc(vp.disclaimer || 'Heuristic readiness estimate based on consular 214(b) factors — not an official U.S. Embassy decision.')}</div>
     </div>
     <button class="btn sm" data-a="nav" data-v="visa">Open Visa Probability ${ic('arrow', 'sm')}</button>
@@ -1224,7 +1224,7 @@ function ensureSim() {
     housing_provided: p.housing_provided || '',
     internship_duration_months: p.internship_duration_months ?? (level() === 'internship' ? 12 : ''),
     university_tier: '',
-    docs_ready_pct: String(docsReady()),
+    home_ties_summary: p.home_ties_summary || '',
   };
   return S.sim;
 }
@@ -1277,7 +1277,7 @@ function visaProbabilityCardHtml() {
       <div class="vp-box brand"><h3>Top actions</h3><ul>${(vp.action_items || []).map(x => `<li>${esc(x)}</li>`).join('') || '<li class="muted">Keep practicing mock Q&amp;A.</li>'}</ul></div>
     </div>
     <div class="fin-panel">
-      <div class="row between"><div class="row">${ic('dollar')}<h2 style="font-size:15px">Financial &amp; Affordability Breakdown</h2></div>${verdict ? `<span class="pill ${affordTone(verdict)}">${esc(verdict)}</span>` : ''}</div>
+      <div class="row between"><div class="row">${ic('dollar')}<h2 style="font-size:15px">Financial &amp; Affordability Breakdown</h2><span class="small muted">Planning estimate — not factored into visa score</span></div>${verdict ? `<span class="pill ${affordTone(verdict)}">${esc(verdict)}</span>` : ''}</div>
       <div class="fin-kpis">
         ${isInternFin ? `
           <div class="fin-tile"><div class="k">Upfront cost</div><div class="v">${fmtUsd(fb.upfront_cost_usd)}</div></div>
@@ -1308,7 +1308,7 @@ function visaProbabilityCardHtml() {
           <label class="f">Housing<select data-sim-val="housing_provided">${HOUSING_OPTIONS.map(([v, l]) => `<option value="${esc(v)}" ${sim.housing_provided === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
           <label class="f">Duration (months)<input type="number" min="1" max="24" data-sim="internship_duration_months" value="${esc(sim.internship_duration_months)}" placeholder="12" /></label>
           <label class="f">University tier<select data-sim-val="university_tier"><option value="" ${!sim.university_tier ? 'selected' : ''}>Auto (from list)</option><option value="top" ${sim.university_tier === 'top' ? 'selected' : ''}>Top / Tier-1</option><option value="mid" ${sim.university_tier === 'mid' ? 'selected' : ''}>Mid / Solid</option><option value="any" ${sim.university_tier === 'any' ? 'selected' : ''}>General / Any</option></select></label>
-          <label class="f">Docs ready %<input type="number" min="0" max="100" data-sim="docs_ready_pct" value="${esc(sim.docs_ready_pct)}" placeholder="80" /></label>
+          <label class="f">Home ties summary<input data-sim="home_ties_summary" value="${esc(sim.home_ties_summary)}" placeholder="e.g. Returning after degree / family ties" /></label>
         </div>
         <div class="row">
           <button class="btn sm" ${S.simBusy ? 'disabled' : ''}>${ic('sparkles', 'sm')} ${S.simBusy ? 'Simulating…' : 'Simulate'}</button>
@@ -1522,7 +1522,7 @@ document.addEventListener('submit', async ev => {
     if (sim.housing_provided) overrides.housing_provided = sim.housing_provided;
     const dur = toOptInt(sim.internship_duration_months); if (dur !== null && dur >= 1) overrides.internship_duration_months = dur;
     if (sim.university_tier) overrides.university_tier = sim.university_tier;
-    const dr = toOptInt(sim.docs_ready_pct); if (dr !== null) overrides.docs_ready_pct = Math.min(100, Math.max(0, dr));
+    if (String(sim.home_ties_summary || '').trim()) overrides.home_ties_summary = sim.home_ties_summary.trim();
     S.simBusy = true; S.simOpen = true; render();
     try {
       S.simResult = await api('/api/visa-probability/simulate', { method: 'POST', body: overrides });

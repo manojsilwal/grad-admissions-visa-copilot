@@ -165,9 +165,17 @@ class TestInternshipAndVisaProbability(unittest.TestCase):
         )
         self.assertEqual(good["financial_breakdown"]["affordability_verdict"], "Self-Sustaining")
         self.assertEqual(bad["financial_breakdown"]["affordability_verdict"], "Too Expensive — Seek Paid + Housing Host")
-        self.assertGreater(good["probability_pct"], bad["probability_pct"])
         self.assertGreater(bad["financial_breakdown"]["upfront_cost_usd"], good["financial_breakdown"]["upfront_cost_usd"])
+        # Financials & Document Readiness are NOT factored into the visa approval probability score
+        self.assertEqual(good["probability_pct"], bad["probability_pct"])
+        self.assertEqual(
+            {f["key"] for f in good["factors"]},
+            {"academic_fit", "institution_strength", "test_english", "home_ties_practice"},
+        )
         self.assertEqual(sum(f["max_score"] for f in good["factors"]), 100)
+        docs_low = compute_visa_probability(base_ws, overrides={"docs_ready_pct": 0})
+        docs_high = compute_visa_probability(base_ws, overrides={"docs_ready_pct": 100})
+        self.assertEqual(docs_low["probability_pct"], docs_high["probability_pct"])
 
     def test_degree_visa_probability_strong_vs_weak(self) -> None:
         strong_ws = {
@@ -209,6 +217,10 @@ class TestInternshipAndVisaProbability(unittest.TestCase):
         self.assertEqual(strong["visa_type"], "F-1 Graduate")
         self.assertEqual(strong["band"], "Strong")
         self.assertGreater(strong["probability_pct"], weak["probability_pct"] + 30)
+        self.assertEqual(
+            {f["key"] for f in strong["factors"]},
+            {"academic_fit", "institution_strength", "test_english", "home_ties_practice"},
+        )
         self.assertEqual(sum(f["max_score"] for f in strong["factors"]), 100)
 
     def test_visa_probability_rest_and_non_mutating_simulate(self) -> None:

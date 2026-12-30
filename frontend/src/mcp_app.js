@@ -597,7 +597,7 @@ function visaMiniCard(detailed = false) {
   return `<div class="card vp-mini" style="border-left-color:${col};margin-bottom:12px">
     <div class="vp-ring"><svg width="54" height="54"><circle cx="27" cy="27" r="${r}" fill="none" stroke="var(--surface2)" stroke-width="6"/><circle cx="27" cy="27" r="${r}" fill="none" stroke="${col}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - pct / 100)}"/></svg><div class="num" style="color:${col}">${pct}%</div></div>
     <div style="flex:1;min-width:170px">
-      <div class="row" style="gap:6px"><strong style="font-size:13px">Visa Approval Probability</strong><span class="pill brand">${esc(vp.visa_type || "F-1")}</span><span class="pill ${bandTone(vp.band)}">${esc(vp.band || "")}</span>${verdict ? `<span class="pill ${affordTone(verdict)}">${esc(verdict)}</span>` : ""}</div>
+      <div class="row" style="gap:6px"><strong style="font-size:13px">Visa Approval Probability</strong><span class="pill brand">${esc(vp.visa_type || "F-1")}</span><span class="pill ${bandTone(vp.band)}">${esc(vp.band || "")}</span></div>
       ${detailed ? `<div class="small muted" style="margin-top:3px">${esc(vp.disclaimer || "")}</div>` : ""}
       ${finHtml}${barsHtml}
     </div>
