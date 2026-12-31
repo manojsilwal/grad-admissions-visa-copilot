@@ -15,7 +15,7 @@ logger = logging.getLogger("grad_visa_mcp.discovery")
 
 USER_AGENT = "grad-visa-mcp/0.9.0"
 HTTP_TIMEOUT_SECONDS = 8.0
-DEEPSEEK_TIMEOUT_SECONDS = 25.0
+DEEPSEEK_TIMEOUT_SECONDS = 35.0
 
 OPENALEX_INSTITUTIONS_URL = "https://api.openalex.org/institutions"
 OPENALEX_WORKS_URL = "https://api.openalex.org/works"
@@ -1109,7 +1109,7 @@ def _internship_entry_matches_text(entry: dict[str, Any], text: str, detected_fi
 
 def _make_deepseek_client() -> httpx.Client:
     return httpx.Client(
-        timeout=DEEPSEEK_TIMEOUT_SECONDS,
+        timeout=httpx.Timeout(DEEPSEEK_TIMEOUT_SECONDS, connect=10.0),
         headers={"User-Agent": USER_AGENT},
         follow_redirects=True,
     )
@@ -1171,102 +1171,84 @@ def _deepseek_web_json(
 
     try:
         with _make_deepseek_client() as client:
-            # Primary: Fast, deterministic two-step /v1/tools/search -> /chat/completions synthesis
+            # Step 1: Fast live web search via /v1/tools/search
             try:
                 sr = client.post(
                     f"{base_url}/v1/tools/search",
                     headers=headers,
                     json={
                         "query": raw_search_query,
-                        "count": 8,
+                        "count": 5,
                         "need_content": False,
                     },
                 )
-                if sr.status_code == 200:
-                    s_data = sr.json() or {}
-                    results = s_data.get("results") or []
-                    if isinstance(results, list) and results:
-                        snippets = []
-                        for idx, item in enumerate(results[:8], 1):
-                            if not isinstance(item, dict):
-                                continue
-                            title = str(item.get("title") or "").strip()
-                            url = _safe_http_url(str(item.get("url") or ""))
-                            snip = str(item.get("snippet") or item.get("summary") or item.get("content") or "").strip()
-                            snippets.append(f"{idx}. {title}\n   URL: {url}\n   Snippet: {snip[:350]}")
-                        synth_user = (
-                            f"{user_prompt}\n\nLive web search results:\n"
-                            + "\n".join(snippets)
-                            + "\n\nReturn ONLY the requested JSON using facts grounded in the results above."
-                        )
-                        cr = client.post(
-                            f"{base_url}/chat/completions",
-                            headers=headers,
-                            json={
-                                "model": model,
-                                "messages": [
-                                    {"role": "system", "content": system_prompt},
-                                    {"role": "user", "content": synth_user},
-                                ],
-                                "temperature": 0.1,
-                            },
-                        )
-                        if cr.status_code == 200:
-                            c_data = cr.json() or {}
-                            content = (
-                                ((c_data.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
-                            )
-                            parsed = _extract_json_payload(content)
-                            if parsed is not None:
-                                return parsed
-                        else:
-                            logger.warning(
-                                "DeepSeek synthesis HTTP %s: %s",
-                                cr.status_code,
-                                (cr.text or "")[:240],
-                            )
-                else:
-                    logger.warning(
-                        "DeepSeek /v1/tools/search HTTP %s: %s",
-                        sr.status_code,
-                        (sr.text or "")[:240],
-                    )
             except Exception as exc:
-                logger.warning("DeepSeek two-step web search error: %s", type(exc).__name__)
+                logger.warning("DeepSeek search stage error: %s", type(exc).__name__)
+                return None
 
-            # Secondary fallback: Native deepseek_web_search tool (only accept finished JSON stop)
+            if sr.status_code != 200:
+                logger.warning(
+                    "DeepSeek /v1/tools/search HTTP %s: %s",
+                    sr.status_code,
+                    (sr.text or "")[:240],
+                )
+                return None
+
+            s_data = sr.json() or {}
+            results = s_data.get("results") or []
+            if not isinstance(results, list) or not results:
+                return None
+
+            snippets = []
+            for idx, item in enumerate(results[:5], 1):
+                if not isinstance(item, dict):
+                    continue
+                title = str(item.get("title") or "").strip()
+                url = _safe_http_url(str(item.get("url") or ""))
+                snip = str(item.get("snippet") or item.get("summary") or item.get("content") or "").strip()
+                snippets.append(f"{idx}. {title}\n   URL: {url}\n   Snippet: {snip[:240]}")
+            if not snippets:
+                return None
+
+            synth_user = (
+                f"{user_prompt}\n\nLive web search results:\n"
+                + "\n".join(snippets)
+                + "\n\nReturn ONLY the requested JSON object using facts grounded in the results above."
+            )
+
+            # Step 2: Single fast JSON synthesis call (no redundant inline retry)
             try:
-                resp = client.post(
+                cr = client.post(
                     f"{base_url}/chat/completions",
                     headers=headers,
                     json={
                         "model": model,
-                        "tools": [{"type": "deepseek_web_search"}],
                         "messages": [
                             {"role": "system", "content": system_prompt},
-                            {"role": "user", "content": user_prompt},
+                            {"role": "user", "content": synth_user},
                         ],
                         "temperature": 0.1,
+                        "max_tokens": 900,
+                        "response_format": {"type": "json_object"},
                     },
                 )
-                if resp.status_code == 200:
-                    data = resp.json() or {}
-                    choice = (data.get("choices") or [{}])[0]
-                    if choice.get("finish_reason") == "stop":
-                        content = (choice.get("message") or {}).get("content") or ""
-                        parsed = _extract_json_payload(content)
-                        if parsed is not None:
-                            return parsed
-                    logger.warning("DeepSeek inline web_search did not finish with JSON (finish_reason=%s).", choice.get("finish_reason"))
-                else:
-                    logger.warning(
-                        "DeepSeek inline web_search HTTP %s: %s",
-                        resp.status_code,
-                        (resp.text or "")[:240],
-                    )
             except Exception as exc:
-                logger.warning("DeepSeek inline web_search error: %s", type(exc).__name__)
-            return None
+                logger.warning("DeepSeek synthesis stage error: %s", type(exc).__name__)
+                return None
+
+            if cr.status_code != 200:
+                logger.warning(
+                    "DeepSeek synthesis HTTP %s: %s",
+                    cr.status_code,
+                    (cr.text or "")[:240],
+                )
+                return None
+
+            c_data = cr.json() or {}
+            content = (
+                ((c_data.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+            )
+            return _extract_json_payload(content)
     except Exception as exc:
         logger.warning("DeepSeek client setup error: %s", type(exc).__name__)
         return None
