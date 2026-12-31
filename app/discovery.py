@@ -1228,8 +1228,6 @@ def _deepseek_web_json(
                             {"role": "user", "content": synth_user},
                         ],
                         "temperature": 0.1,
-                        "max_tokens": 900,
-                        "response_format": {"type": "json_object"},
                     },
                 )
             except Exception as exc:
@@ -1245,10 +1243,17 @@ def _deepseek_web_json(
                 return None
 
             c_data = cr.json() or {}
-            content = (
-                ((c_data.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
-            )
-            return _extract_json_payload(content)
+            choice = (c_data.get("choices") or [{}])[0]
+            content = (choice.get("message") or {}).get("content") or ""
+            parsed = _extract_json_payload(content)
+            if parsed is None:
+                logger.warning(
+                    "DeepSeek synthesis unparseable (finish_reason=%s, len=%d): %s",
+                    choice.get("finish_reason"),
+                    len(content),
+                    content[:160],
+                )
+            return parsed
     except Exception as exc:
         logger.warning("DeepSeek client setup error: %s", type(exc).__name__)
         return None
