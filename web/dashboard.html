@@ -453,6 +453,10 @@
     .rubric-opt { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); font-size: 12.5px; font-weight: 600; cursor: pointer; min-height: 36px; }
     .rubric-opt input { width: 15px; height: 15px; margin: 0; accent-color: var(--brand); }
 
+    .app-foot { margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--muted); }
+    .app-foot nav { display: flex; align-items: center; gap: 10px; }
+    .app-foot a { color: var(--brand); text-decoration: none; font-weight: 600; min-height: 44px; padding: 0 8px; display: inline-flex; align-items: center; border-radius: 6px; }
+    .app-foot a:hover { text-decoration: underline; }
     /* ---------- Timeline ---------- */
     .tl { position: relative; padding-left: 26px; } .tl::before { content: ""; position: absolute; left: 9px; top: 6px; bottom: 18px; width: 2px; background: var(--border); }
     .tl:has(.ev:only-child)::before { display: none; }
@@ -1118,7 +1122,7 @@ function analyzeSopText(text) {
   const firstSent = clean.split(/[.!?]/)[0] || '';
   const checks = [];
   checks.push([words >= 450 && words <= 1150 ? 'ok' : 'warn', words < 450 ? `Short (${words} words) — most MS/PhD SOPs target 500–1,000 words.` : words > 1150 ? `Long (${words} words) — check your school's 1–2 page or 1,000-word cap.` : `Good SOP length (${words} words).`]);
-  const childhood = /\b(ever since i was|since childhood|as a child|growing up|sparked my interest|from a young age)\b/i.test(firstSent);
+  const childhood = /\b(ever since i was|since i was (?:a |very )?(?:child|kid|young|boy|girl|little)|when i was (?:a |very )?(?:child|kid|young|boy|girl|little)|since childhood|as a child|growing up|sparked my interest|from a young age)\b/i.test(firstSent);
   checks.push([childhood ? 'bad' : 'ok', childhood ? 'Cliché childhood opening detected — start with a concrete problem or research project instead.' : 'Opening avoids childhood-anecdote clichés.']);
   const buzz = (clean.match(/\b(passionate|burning desire|make a difference|esteemed|dream school|always loved|fascinated by)\b/gi) || []);
   checks.push([buzz.length ? 'warn' : 'ok', buzz.length ? `Overused claim word(s) found (${[...new Set(buzz.map(w => w.toLowerCase()))].join(', ')}). Replace adjectives with measurable evidence.` : 'No cliché "passionate/dream school" phrasing detected.']);
@@ -1144,7 +1148,7 @@ function sopCheckerCardHtml() {
   return `<details class="guide-box" ${S.sopText ? 'open' : ''}>
     <summary>${ic('edit', 'sm')}<span>SOP &amp; Essay Pre-Flight Checker (runs locally in your browser)</span><span class="chev" aria-hidden="true">&#9662;</span></summary>
     <div class="guide-body">
-      <p class="small muted" style="margin-bottom:8px">Paste a draft paragraph or full Statement of Purpose to check for the 6 common admissions pitfalls (childhood openings, "passionate" clichés, missing faculty fit, word count, and typos). Nothing is uploaded or saved.</p>
+      <p class="small muted" style="margin-bottom:8px">Paste a draft paragraph or full Statement of Purpose to check for the 5 common admissions pitfalls (word count, childhood openings, overused claim words, missing faculty fit, and typos/placeholders). Nothing is uploaded or saved.</p>
       <textarea data-sop-input placeholder="Paste your SOP draft here to run an instant local check…" style="min-height:110px">${esc(S.sopText)}</textarea>
       <div id="sopResults">${checks.length ? preflightHtml('SOP Pre-Flight Check', checks) : ''}</div>
     </div>
@@ -1156,13 +1160,20 @@ function playbookHtml() {
   const docs = t.documents.filter(d => d.bucket === 'admissions' && isActiveReq(d));
   const docsPct = docs.length ? Math.round((100 * docs.filter(d => d.status === 'ready' || d.status === 'submitted').length) / docs.length) : 0;
   const dsDone = DS160_ITEMS.filter(([k]) => !!S.ds160[k]).length;
-  const hasFund = Number(p.annual_budget_usd || 0) > 0 || Number(p.expected_stipend_monthly_usd || 0) > 0;
+  const i20 = ensureI20();
+  const i20Num = k => Math.max(0, Number(i20[k] || 0));
+  const i20Cost = i20Num('tuition') + i20Num('living') + i20Num('insurance') + i20Num('visa_travel');
+  const i20Fund = i20Num('savings') + i20Num('sponsor') + i20Num('loan') + i20Num('aid');
+  const hasFund = Number(p.annual_budget_usd || 0) > 0 || Number(p.expected_stipend_monthly_usd || 0) > 0 || i20Fund > 0;
+  const fundSub = i20Fund > 0
+    ? (i20Fund >= i20Cost ? `${fmtUsd(i20Fund)} covered` : `${fmtUsd(i20Cost - i20Fund)} gap`)
+    : (hasFund ? 'Budget recorded' : 'Add Year-1 funds');
   const stages = [
     ['Profile & Goal', 'Level, term & ties', 'setup', !!(profilePrior(p) && profileTarget(p))],
     ['Shortlist', `${t.universities.length} schools saved`, 'schools', t.universities.length >= 3],
     ['Docs & Testing', `${docsPct}% compulsory`, 'docs', docsPct >= 80],
     ['Outreach', `${t.email_drafts.filter(d => d.status === 'approved').length} approved`, 'emails', t.email_drafts.some(d => d.status === 'approved') || t.incoming_replies.length > 0],
-    ['Funding & I-20', hasFund ? 'Budget recorded' : 'Add Year-1 funds', 'visa', hasFund],
+    ['Funding & I-20', fundSub, 'visa', hasFund],
     ['Visa & DS-160', `${t.visa_qa_sessions.length} Q&As · ${dsDone}/${DS160_ITEMS.length}`, 'visa', t.visa_qa_sessions.length >= 3 && dsDone >= DS160_ITEMS.length],
   ];
   const doneCount = stages.filter(s => s[3]).length;
@@ -1905,7 +1916,7 @@ function shell(inner) {
     <nav class="nav" aria-label="Primary">${navItems.map(([id, label, icon]) => `<button type="button" class="${S.view === id ? 'on' : ''}" ${S.view === id ? 'aria-current="page"' : ''} data-a="nav" data-v="${id}" aria-label="${esc(label)}" title="${esc(label)}">${ic(icon)}<span class="lbl">${label}</span>${c[{ schools: 'schools', emails: 'emails', docs: 'docs', tasks: 'tasks' }[id]] ? `<span class="count ${id === 'emails' || id === 'docs' ? 'alert' : ''}">${c[id]}</span>` : ''}</button>`).join('')}</nav>
     <div class="side-foot"><button data-a="theme">${ic(S.theme === 'dark' ? 'sun' : 'moon', 'sm')} ${S.theme === 'dark' ? 'Light' : 'Dark'} mode</button><button data-a="export">${ic('download', 'sm')} Export my data</button><button data-a="delete-data">${ic('trash', 'sm')} Delete my data</button><button data-a="signout">${ic('logout', 'sm')} Sign out${S.me?.email ? ' · ' + esc(S.me.email) : ''}</button></div></aside>
   <main class="main"><header class="top"><div><h1>${esc(title)}</h1><div class="sub">${esc(sub)}</div></div><span class="spacer"></span><div class="mob-util"><button type="button" class="btn ghost sm" data-a="theme" aria-label="Toggle theme" title="Toggle theme">${ic(S.theme === 'dark' ? 'sun' : 'moon', 'sm')}</button><button type="button" class="btn ghost sm" data-a="export" aria-label="Export my data" title="Export my data">${ic('download', 'sm')}</button><button type="button" class="btn ghost sm" data-a="delete-data" aria-label="Delete my data" title="Delete my data">${ic('trash', 'sm')}</button><button type="button" class="btn ghost sm" data-a="signout" aria-label="Sign out" title="Sign out">${ic('logout', 'sm')}</button></div><button type="button" class="btn sm" data-a="chat-toggle" aria-label="Open Copilot Chat">${ic('sparkles', 'sm')} Ask Copilot</button><button type="button" class="btn ghost sm" data-a="refresh" title="Refresh" aria-label="Refresh">${ic('refresh', 'sm')}</button><div class="sync" id="syncpill" role="status" aria-live="polite"></div></header>
-    ${S.stale ? `<div class="banner">${ic('sparkles')} Gemini just changed something. <a href="#" data-a="refresh" style="color:inherit;text-decoration:underline">Load the latest</a></div>` : ''}<div id="view">${inner}</div></main></div>${chatDrawerHtml()}`;
+    ${S.stale ? `<div class="banner">${ic('sparkles')} Gemini just changed something. <a href="#" data-a="refresh" style="color:inherit;text-decoration:underline">Load the latest</a></div>` : ''}<div id="view">${inner}</div><footer class="app-foot"><span>Grad &amp; Visa Copilot · Planning guidance only, not legal or immigration advice.</span><nav aria-label="Legal"><a href="/privacy" rel="noopener noreferrer">Privacy</a><span aria-hidden="true">·</span><a href="/terms" rel="noopener noreferrer">Terms</a></nav></footer></main></div>${chatDrawerHtml()}`;
 }
 function landing() {
   const hv = readHashView();

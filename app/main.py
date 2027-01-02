@@ -573,7 +573,7 @@ def create_app(database_url: str | None = None, settings: Settings | None = None
     async def dashboard_page() -> FileResponse:
         if not DASHBOARD_HTML.exists():
             raise HTTPException(status_code=404, detail="Dashboard template missing.")
-        return FileResponse(DASHBOARD_HTML)
+        return FileResponse(DASHBOARD_HTML, headers={"Cache-Control": "no-cache, must-revalidate"})
 
     return app
 
