@@ -274,7 +274,7 @@ def _render_authorize_page(
     initial_mode: str = "signin",
 ) -> str:
     esc = html.escape
-    err_html = f'<div class="error">{esc(error_message)}</div>' if error_message else ""
+    err_html = f'<div class="error" role="alert" aria-live="assertive">{esc(error_message)}</div>' if error_message else ""
     scope_items = "".join(
         f"<li><strong>{esc(s)}</strong> — "
         + (
@@ -286,7 +286,7 @@ def _render_authorize_page(
         for s in scope.split()
     )
     signup_option = (
-        '<button type="button" id="tabSignup" class="tab" onclick="setMode(\'signup\')">Create Account</button>'
+        '<button type="button" id="tabSignup" class="tab" role="tab" aria-selected="false" onclick="setMode(\'signup\')">Create Account</button>'
         if allow_signup
         else ""
     )
@@ -300,56 +300,59 @@ def _render_authorize_page(
     * {{ box-sizing: border-box; }}
     body {{
       margin: 0; padding: 24px 16px;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: #f4f6fa; color: #17212b; line-height: 1.45;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: #f6f7fb; color: #151833; line-height: 1.5;
     }}
+    button:focus-visible, a:focus-visible, input:focus-visible {{ outline: 2px solid #4646d8; outline-offset: 2px; }}
     .card {{
-      max-width: 440px; margin: 24px auto; background: #fff;
-      border: 1px solid #dde3ec; border-radius: 12px; padding: 24px;
-      box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
+      max-width: 460px; margin: 24px auto; background: #fff;
+      border: 1px solid #dce0ef; border-radius: 16px; padding: 28px 24px;
+      box-shadow: 0 1px 2px rgba(21, 24, 51, 0.04);
     }}
-    h1 {{ font-size: 1.2rem; margin: 0 0 6px; }}
-    .sub {{ color: #5d6b7a; font-size: 0.88rem; margin: 0 0 16px; }}
+    h1 {{ font-size: 1.3rem; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 6px; }}
+    .sub {{ color: #51577a; font-size: 0.9rem; margin: 0 0 16px; }}
     .error {{
-      background: #fee2e2; color: #991b1b; border: 1px solid #fecaca;
-      border-radius: 8px; padding: 10px 12px; font-size: 0.85rem; margin-bottom: 14px;
+      background: #ffe3e2; color: #9c1c1a; border: 1px solid #f7c0be;
+      border-radius: 10px; padding: 10px 12px; font-size: 0.86rem; margin-bottom: 14px;
     }}
-    .tabs {{ display: flex; gap: 6px; margin-bottom: 14px; }}
+    .tabs {{ display: flex; gap: 6px; margin-bottom: 14px; background: #eef0f7; padding: 4px; border-radius: 10px; }}
     .tab {{
-      flex: 1; padding: 8px; border: 1px solid #dde3ec; border-radius: 8px;
-      background: #f8fafc; color: #334155; font-size: 0.85rem; cursor: pointer; font-weight: 600;
+      flex: 1; min-height: 40px; padding: 8px 10px; border: 0; border-radius: 8px;
+      background: transparent; color: #51577a; font-size: 0.86rem; cursor: pointer; font-weight: 600;
     }}
-    .tab.active {{ background: #1d4ed8; color: #fff; border-color: #1d4ed8; }}
-    label {{ display: block; font-size: 0.82rem; font-weight: 600; margin: 10px 0 4px; }}
+    .tab.active {{ background: #4646d8; color: #fff; }}
+    label {{ display: block; font-size: 0.84rem; font-weight: 600; color: #151833; margin: 12px 0 4px; }}
     input[type="email"], input[type="password"], input[type="text"] {{
-      width: 100%; padding: 9px 11px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.9rem;
+      width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid #cbd2e6; border-radius: 10px; font-size: 0.92rem; color: #151833; background: #fff;
     }}
     .scopes {{
-      background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;
-      padding: 10px 14px; margin: 14px 0; font-size: 0.82rem;
+      background: #f6f7fb; border: 1px solid #dce0ef; border-radius: 10px;
+      padding: 12px 14px; margin: 16px 0; font-size: 0.84rem; color: #151833;
     }}
     .scopes ul {{ margin: 6px 0 0 18px; padding: 0; }}
     .actions {{ display: flex; gap: 10px; margin-top: 16px; }}
     button.primary {{
-      flex: 1; background: #1d4ed8; color: #fff; border: none;
-      border-radius: 8px; padding: 10px; font-size: 0.9rem; font-weight: 600; cursor: pointer;
+      flex: 1; min-height: 44px; background: #4646d8; color: #fff; border: none;
+      border-radius: 10px; padding: 10px 14px; font-size: 0.92rem; font-weight: 600; cursor: pointer;
     }}
     button.secondary {{
-      background: #fff; color: #334155; border: 1px solid #cbd5e1;
-      border-radius: 8px; padding: 10px 14px; font-size: 0.9rem; cursor: pointer;
+      min-height: 44px; background: #fff; color: #151833; border: 1px solid #cbd2e6;
+      border-radius: 10px; padding: 10px 16px; font-size: 0.92rem; font-weight: 600; cursor: pointer;
     }}
-    .note {{ font-size: 0.76rem; color: #64748b; margin-top: 14px; }}
-    .note a {{ color: #1d4ed8; text-decoration: none; }}
+    .note {{ font-size: 0.8rem; color: #51577a; margin-top: 16px; line-height: 1.5; }}
+    .note code {{ font-family: ui-monospace, SFMono-Regular, monospace; font-size: 0.78rem; background: #eef0f7; padding: 2px 6px; border-radius: 6px; overflow-wrap: anywhere; word-break: break-word; display: inline-block; max-width: 100%; }}
+    .note a {{ color: #4646d8; font-weight: 600; text-decoration: none; padding: 4px 2px; display: inline-block; }}
+    .note a:hover {{ text-decoration: underline; }}
     .hidden {{ display: none; }}
   </style>
 </head>
 <body>
-  <div class="card">
+  <main class="card">
     <h1>Grad &amp; Visa Copilot</h1>
     <p class="sub"><strong>{esc(client_name)}</strong> is requesting access to your isolated application workspace.</p>
     {err_html}
-    <div class="tabs">
-      <button type="button" id="tabSignin" class="tab" onclick="setMode('signin')">Sign In</button>
+    <div class="tabs" role="tablist" aria-label="Account mode">
+      <button type="button" id="tabSignin" class="tab" role="tab" aria-selected="true" onclick="setMode('signin')">Sign In</button>
       {signup_option}
     </div>
     <form method="post" action="/oauth/authorize">
@@ -380,23 +383,30 @@ def _render_authorize_page(
       </div>
 
       <div class="actions">
-        <button type="submit" name="decision" value="approve" class="primary">Authorize &amp; Connect</button>
+        <button type="submit" name="decision" value="approve" id="approveBtn" class="primary">Sign In &amp; Authorize</button>
         <button type="submit" name="decision" value="deny" class="secondary" formnovalidate>Deny</button>
       </div>
     </form>
     <p class="note">
       Redirect: <code>{esc(urllib.parse.urlparse(redirect_uri).netloc or redirect_uri)}</code><br />
       Do not enter passport numbers or bank account numbers in notes. Organizational aid only — not legal or immigration advice.
-      See <a href="/privacy" target="_blank">Privacy Policy</a> &amp; <a href="/terms" target="_blank">Terms</a>.
+      See <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a> &amp; <a href="/terms" target="_blank" rel="noopener noreferrer">Terms</a>.
     </p>
-  </div>
+  </main>
   <script>
     function setMode(mode) {{
       document.getElementById('modeField').value = mode;
       const isSignup = mode === 'signup';
-      document.getElementById('tabSignin').classList.toggle('active', !isSignup);
+      const tabSi = document.getElementById('tabSignin');
+      tabSi.classList.toggle('active', !isSignup);
+      tabSi.setAttribute('aria-selected', String(!isSignup));
       const tabSu = document.getElementById('tabSignup');
-      if (tabSu) tabSu.classList.toggle('active', isSignup);
+      if (tabSu) {{
+        tabSu.classList.toggle('active', isSignup);
+        tabSu.setAttribute('aria-selected', String(isSignup));
+      }}
+      const approveBtn = document.getElementById('approveBtn');
+      if (approveBtn) approveBtn.textContent = isSignup ? 'Create Account & Authorize' : 'Sign In & Authorize';
       document.getElementById('nameGroup').classList.toggle('hidden', !isSignup);
       document.getElementById('pwHint').classList.toggle('hidden', !isSignup);
       document.getElementById('password').setAttribute('autocomplete', isSignup ? 'new-password' : 'current-password');
